@@ -1,7 +1,8 @@
 // UI controller for the Looper (looper.html): the transport (tempo, count-in, click, drums), four
 // tracks (record, overdub, undo/redo, reverse, ½×/2×, ×2, fade, mute/solo, volume, pan, echo, room),
 // the input (record level, monitoring through an amp), the timing offset, the key and scale
-// suggestions for the loops, and the WAV download.
+// suggestions for the loops, the chords to follow (a progression shown in time with the bars, and
+// its chord tones on the neck), and the WAV download.
 //
 // The loops themselves are recorded and played by js/looper-worklet.js; this file tells it when, in
 // exact frames on the AudioContext clock. Quantizing, the grooves and the key finding are in
@@ -13,6 +14,8 @@
   const T = window.Theory;
   const S = window.Scales;
   const BL = window.BandLib;
+  const PG = window.Progression;
+  const ST = window.SongTheory;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -38,6 +41,12 @@
   };
   settings.tracks = Array.from({ length: TRACKS }, (_, i) => ({ ...trackDefaults(), ...((saved.tracks || [])[i] || {}) }));
   if (typeof settings.countIn === 'boolean') settings.countIn = settings.countIn ? 1 : 0; // was on/off
+  // Chords to follow: the bars in 簡譜 degrees ([['6m'], ['4', '5']]) in a major key (key: its tonic).
+  const prog = settings.prog = { on: false, preset: 'axis', key: 0, bars: null, ...(saved.prog || {}) };
+  if (!Array.isArray(prog.bars) || !prog.bars.length || !prog.bars.every((b) => Array.isArray(b) && b.every((c) => ST.parseChord(c)))) {
+    prog.bars = PG.parse((PG.presetById(prog.preset) || PG.presetById('axis')).bars, 0).bars;
+  }
+  const progActive = () => prog.on && settings.mode === 'tempo' && prog.bars.length > 0;
   const save = () => store.set('ff.looper', settings);
 
   // ---------- audio ----------
@@ -239,7 +248,10 @@
     clearArm: 0,
   }));
   const barFrames = () => fr((settings.beats * 60) / settings.bpm);
-  const barsFor = (i) => settings.tracks[i].bars || settings.length;
+  // A new loop's length: the track's own, else the progression's while following chords, else New loops.
+  const barsFor = (i) => settings.tracks[i].bars || (progActive() ? prog.bars.length : settings.length);
+  // Where bar 1 of the progression falls: frames after grid.t0 (the first loop's start; shifts with the grid).
+  let progOff = 0;
   const anyLoop = () => tracks.some((t) => t.info.len > 0 || t.rec);
 
   // What a track is doing, as the player sees it: empty | armed | listen | rec | play | dub | stopped
@@ -415,6 +427,7 @@
   // A recording on track i: from the next bar (a press), or from `at` (the first note, or a chain).
   function startRecord(i, at = null) {
     const tempo = settings.mode === 'tempo';
+    const first = !anyLoop();
     let from;
     if (at != null) from = at;
     else if (!running) {
@@ -428,6 +441,7 @@
     } else if (!grid) from = heardFrame();
     else from = LP.startAt(heardFrame(), grid.t0, grid.cyc, LP.GRACE * sr);
     const len = barsFor(i) && grid ? barsFor(i) * grid.cyc : 0;
+    if (first && grid) progOff = from - grid.t0; // the chords start with the first loop
     tracks[i].wait = null;
     tracks[i].rec = { from, to: len ? from + len : null };
     post({ op: 'rec', track: i, from, len });
@@ -586,6 +600,7 @@
       post({ op: 'clear', track: i });
     }
     grid = null;
+    progOff = 0;
     render();
   }
 
@@ -713,6 +728,7 @@
     $('lpClearAll').disabled = !any && !tracks.some((t) => t.rec);
     const locked = anyLoop();
     for (const id of ['lpSlower', 'lpFaster', 'lpTap', 'lpMeter']) $(id).disabled = locked;
+    progLockUI();
     $('lpTempo').title = locked ? 'The loops are locked to this tempo. Clear all to change it.' : '';
     document.querySelectorAll('#lpModeSeg button').forEach((b) => { b.disabled = locked; });
   }
@@ -804,6 +820,7 @@
       $('lpPos').textContent = running ? (grid ? 'Free' : 'Free · first loop') : 'Stopped';
     }
     $('lpCard').dataset.run = running ? 'running' : 'stopped';
+    updateProg(now);
   }
 
   // ---------- what to play over it ----------
@@ -814,6 +831,16 @@
   let pick = 0;
 
   function analyse() {
+    if (progActive()) { // following chords: the key is the chords', not a guess from the audio
+      const pcp = PG.profile(prog.bars, prog.key, settings.beats);
+      const keys = PG.keyOf(prog.bars, prog.key, settings.beats);
+      const key = keys[0];
+      const prev = analysis && analysis.key;
+      analysis = { pcp, keys, key, conf: 'chords', sug: LP.suggest(key, pcp), fromChords: true };
+      if (!prev || prev.tonic !== key.tonic || prev.mode !== key.mode) pick = 0;
+      renderKey();
+      return;
+    }
     const anySolo = tracks.some((t) => t.solo);
     const audible = tracks.filter((t) => t.pcp && !t.mute && (!anySolo || t.solo));
     if (!audible.length) { analysis = null; renderKey(); return; }
@@ -846,6 +873,7 @@
       $('lpSuggest').innerHTML = '';
       $('lpBoardRow').hidden = true;
       $('lpBoardWrap').hidden = true;
+      renderChordTip();
       return;
     }
     const { key, conf, keys, sug, pcp } = analysis;
@@ -854,7 +882,9 @@
     $('lpKeyName').textContent = keyName(key);
     const relTonic = mod(key.tonic + (key.mode === 'major' ? 9 : 3), 12);
     const relName = `${T.noteName(relTonic, flatFor(key))} ${key.mode === 'major' ? 'minor' : 'major'}`;
-    $('lpKeyNote').innerHTML = (conf === 'clear' ? 'Clearly in this key.' : conf === 'likely' ? 'Most likely this key.' : 'Hard to tell: the loops don’t point strongly at one key. Try the suggestions and trust your ears.')
+    if (analysis.fromChords) {
+      $('lpKeyNote').innerHTML = `From the chords you’re following${keys[1] ? ` (it could also be heard as <b>${esc(keyName(keys[1]))}</b>: the same notes)` : ''}. The scales below fit the whole progression; the neck shows the chord that’s playing now.`;
+    } else $('lpKeyNote').innerHTML = (conf === 'clear' ? 'Clearly in this key.' : conf === 'likely' ? 'Most likely this key.' : 'Hard to tell: the loops don’t point strongly at one key. Try the suggestions and trust your ears.')
       + (rel && key.r - rel.r < 0.15 ? ` It could also be heard as <b>${esc(relName)}</b>: the same notes, so the same scales work.` : ` (Its relative, ${esc(relName)}, has the same notes.)`);
     // chroma bars, from the tonic up
     const flat = flatFor(key);
@@ -872,6 +902,7 @@
       <b>${esc(T.noteName(key.tonic, flat))} ${esc(S.SCALES[s.id].name.toLowerCase())}</b><small>${esc(s.why)}</small></button>`).join('');
     $('lpSuggest').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { pick = Number(b.dataset.k); renderKey(); }));
     renderBoard();
+    renderChordTip();
   }
 
   let board = null;
@@ -885,7 +916,196 @@
     const pos = S.position(analysis.key.tonic, s.id, settings.box, {}) || S.position(analysis.key.tonic, s.id, 1, {});
     if (!pos) { board.setDots([]); return; }
     const flat = flatFor(analysis.key);
-    board.setDots(pos.notes.map((n) => ({ s: n.s, f: n.f, label: T.noteName(n.midi, flat), kind: mod(n.midi - analysis.key.tonic, 12) === 0 ? 'found' : 'anchor', title: n.label })));
+    const g = progActive() ? nowGuide() : null;
+    if (!g) {
+      board.setDots(pos.notes.map((n) => ({ s: n.s, f: n.f, label: T.noteName(n.midi, flat), kind: mod(n.midi - analysis.key.tonic, 12) === 0 ? 'found' : 'anchor', title: n.label })));
+      return;
+    }
+    // Following chords: the box, with the chord now playing in colour (root red, 3rd amber, 5th blue,
+    // 7th purple, labeled by their place in the chord) and the rest of the box dim. A chord tone the
+    // box's scale doesn't have (G♯ over E in A minor) is added inside the box's frets, ringed.
+    const toneOf = (pc) => g.tones.find((t) => t.pc === mod(pc, 12));
+    const dots = pos.notes.map((n) => {
+      const t = toneOf(n.midi);
+      return t ? { s: n.s, f: n.f, label: t.label, kind: 'deg', tone: t.role, title: `${g.name}: ${t.label}` }
+        : { s: n.s, f: n.f, label: T.noteName(n.midi, flat), kind: 'deg dim', title: n.label };
+    });
+    const frets = pos.notes.map((n) => n.f);
+    const lo = Math.min(...frets);
+    const hi = Math.max(...frets);
+    const have = new Set(pos.notes.map((n) => `${n.s}:${n.f}`));
+    const inScale = new Set(pos.notes.map((n) => mod(n.midi, 12)));
+    const open = T.TUNINGS.standard.open;
+    for (let st = 1; st <= 6; st++) {
+      for (let f = lo; f <= hi; f++) {
+        const t = toneOf(open[st] + f);
+        if (t && !have.has(`${st}:${f}`) && !inScale.has(t.pc)) dots.push({ s: st, f, label: t.label, kind: 'deg out', tone: t.role, title: `${g.name}: ${t.label}, not in the scale` });
+      }
+    }
+    board.setDots(dots);
+  }
+
+  // ---------- chords to follow ----------
+  const KEY_OPTS = Array.from({ length: 12 }, (_, k) => k);
+  const progName = (sym) => ST.chordName(sym, prog.key);
+  const progFlat = () => ST.FLAT_KEYS.includes(mod(prog.key, 12));
+  const pcName = (pc, sym) => T.noteName(pc, progFlat() || /♭/.test(progName(sym)));
+  let progSig = '';
+  let progNow = null; // { slot, next } of the chord on screen
+  const progLocked = () => anyLoop();
+
+  // The chord now (stopped: the first one), with what to play over it.
+  function nowGuide() {
+    const sl = PG.slots(prog.bars, settings.beats);
+    if (!sl.length) return null;
+    const cur = progNow ? progNow.slot : sl[0];
+    const nxt = sl[(cur.i + 1) % sl.length];
+    return PG.guide(cur.sym, prog.key, nxt.sym);
+  }
+
+  // The position in the progression at frame `now`: PG.at(...) plus { frac } (how far into the beat),
+  // or { count: beats to go } in the count-in, or null when stopped.
+  function progPos(now) {
+    if (!progActive() || !G || !running || !grid) return null;
+    const per = grid.cyc / settings.beats;
+    const x = (now - grid.t0 - progOff) / per;
+    if (x < 0) return { count: Math.ceil(-x) };
+    const a = PG.at(prog.bars, settings.beats, x);
+    return a && { ...a, frac: x - Math.floor(x) };
+  }
+
+  function buildProgControls() {
+    $('lpProgPreset').innerHTML = `<option value="custom">Your own / 🎲</option>${PG.PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}`;
+    $('lpProgKey').innerHTML = KEY_OPTS.map((k) => `<option value="${k}">Key of ${esc(ST.keyName(k))} · ${esc(T.noteName(k + 9, ST.FLAT_KEYS.includes(k)))}m</option>`).join('');
+  }
+
+  function setProg(bars, { preset = 'custom', key = prog.key } = {}) {
+    if (progLocked()) return;
+    prog.bars = bars;
+    prog.preset = preset;
+    prog.key = key;
+    save();
+    progSig = '';
+    progNow = null;
+    renderProg();
+    analyse();
+  }
+
+  function applyProgText() {
+    const text = $('lpProgText').value;
+    const key = PG.usesLetters(text) ? PG.guessKey(text) : prog.key;
+    const r = PG.parse(text, key == null ? prog.key : key);
+    const problems = [];
+    if (r.bad.length) problems.push(`Not a chord I know: <b>${r.bad.map(esc).join(', ')}</b>.`);
+    if (r.crowded.length) problems.push(`Bar ${r.crowded.join(', ')} has more than two chords: only the first two are kept.`);
+    if (!r.bars.length) { $('lpProgNote').innerHTML = problems.join(' ') || 'Type some chords: <b>Am | F | C | G</b>, or 簡譜 numbers <b>6m | 4 | 1 | 5</b>.'; return; }
+    setProg(r.bars, { preset: 'custom', key: key == null ? prog.key : key });
+    if (problems.length) $('lpProgNote').innerHTML = problems.join(' ');
+  }
+
+  function newChords() {
+    if (progLocked() || !window.ChordGen) return;
+    const n = prog.bars.length === 8 ? 8 : 4;
+    const r = window.ChordGen.generate({ role: 'verse', bars: n, adventure: 0.4, colors: false });
+    setProg(r.bars, { preset: 'custom' });
+    const f = r.familiar;
+    if (f && f.run >= 2) $('lpProgNote').innerHTML += ` ${f.whole ? 'All of it' : `${f.run} bars of it`} ${f.whole && f.songs > 1 ? `is in ${f.songs} songs, among them` : f.whole ? 'comes from' : 'come from'} ${esc(f.song)} (${esc(f.artist)}).`;
+  }
+
+  // The panel: controls, the chart and the note. The live parts (now, next, the bar playing) are drawn
+  // by updateProg on every frame.
+  function renderProg() {
+    const on = prog.on;
+    const free = settings.mode !== 'tempo';
+    const locked = progLocked();
+    $('lpProgOn').checked = on;
+    $('lpProg').dataset.on = String(progActive());
+    $('lpProgBody').hidden = !on;
+    $('lpProgCtl').classList.toggle('dim', !on);
+    $('lpProgPreset').value = PG.presetById(prog.preset) ? prog.preset : 'custom';
+    $('lpProgKey').value = String(prog.key);
+    progLockUI();
+    if (document.activeElement !== $('lpProgText')) $('lpProgText').value = PG.toText(prog.bars, prog.key);
+    const sl = PG.slots(prog.bars, settings.beats);
+    let k = 0;
+    $('lpProgChart').innerHTML = prog.bars.map((b, bi) => `<div class="lp-cell" role="listitem" data-bar="${bi}">
+        <span class="lp-cell-n">${bi + 1}</span>${b.map(() => { const s = sl[k++]; return `<span class="lp-ch" data-slot="${s.i}">${esc(progName(s.sym))}</span>`; }).join('')}
+        <i class="lp-cell-fill"></i></div>`).join('');
+    const p = PG.presetById(prog.preset);
+    const bars = prog.bars.length;
+    $('lpProgNote').innerHTML = free ? 'Chords to follow need <b>Tempo</b> mode: the chords change on the bar lines.'
+      : `${p ? `${esc(p.desc)} ` : ''}${bars} bar${bars === 1 ? '' : 's'}: a new loop records the whole progression once (a track’s own <b>Bars</b> setting still wins).${locked ? ' Clear all to change the chords.' : ''}`;
+    progSig = '';
+    updateProg(G && engine.ctx ? heardFrame() : 0);
+  }
+
+  function progLockUI() {
+    const locked = progLocked();
+    for (const id of ['lpProgPreset', 'lpProgKey', 'lpProgNew', 'lpProgText']) $(id).disabled = !prog.on || locked;
+    $('lpProgCtl').title = locked ? 'The loops were played over these chords. Clear all to change them.' : '';
+  }
+
+  // The chord now and next, the countdown to the change, and the bar playing.
+  function updateProg(now) {
+    if (!prog.on) return;
+    const sl = PG.slots(prog.bars, settings.beats);
+    if (!sl.length) return;
+    const pos = progPos(now);
+    const playing = pos && !pos.count;
+    const cur = playing ? pos.slot : sl[0];
+    const stopped = PG.at(prog.bars, settings.beats, 0);
+    const nxt = playing ? pos.change || pos.next : (pos && pos.count ? sl[0] : stopped.change || stopped.next);
+    const toChange = playing ? pos.toChange : null;
+    const sig = pos ? (pos.count ? `c${pos.count}` : `${cur.i}|${toChange}`) : 'stopped';
+    if (playing) {
+      const cell = $('lpProgChart').querySelector(`[data-bar="${pos.bar}"]`);
+      if (cell) cell.style.setProperty('--p', `${(((pos.beatInBar + pos.frac) / settings.beats) * 100).toFixed(1)}%`);
+    }
+    if (sig === progSig) return;
+    progSig = sig;
+    const chordChanged = !progNow || progNow.slot.i !== cur.i;
+    progNow = { slot: cur, next: nxt };
+    const g = PG.guide(cur.sym, prog.key, nxt.sym);
+    if (pos && pos.count) {
+      $('lpNowLabel').textContent = 'Get ready';
+      $('lpNowChord').textContent = `${pos.count}`;
+      $('lpNowTones').textContent = '';
+      $('lpNextLabel').textContent = 'First chord';
+      $('lpNextChord').textContent = progName(sl[0].sym);
+      $('lpNextBeats').textContent = '';
+    } else {
+      $('lpNowLabel').textContent = playing ? 'Now' : 'First chord';
+      $('lpNowChord').textContent = g.name;
+      $('lpNowTones').innerHTML = g.tones.map((t) => `<span class="tn tn-${t.role}">${esc(pcName(t.pc, cur.sym))}</span>`).join('');
+      const same = nxt.sym === cur.sym; // one chord all the way round
+      $('lpNextLabel').textContent = same ? 'Then' : 'Next';
+      $('lpNextChord').textContent = same ? 'the same' : progName(nxt.sym);
+      $('lpNextBeats').textContent = playing && toChange ? (toChange === 1 ? 'on the next beat' : `in ${toChange} beats`) : '';
+      $('lpProgNow').classList.toggle('soon', !!(playing && toChange === 1));
+    }
+    $('lpProgChart').querySelectorAll('.lp-cell').forEach((c) => {
+      const on = playing && Number(c.dataset.bar) === pos.bar;
+      c.classList.toggle('now', on);
+      if (!on) c.style.removeProperty('--p');
+    });
+    $('lpProgChart').querySelectorAll('.lp-ch').forEach((c) => {
+      const i = Number(c.dataset.slot);
+      c.classList.toggle('on', playing && i === cur.i);
+      c.classList.toggle('next', !!(playing || (pos && pos.count)) && i === nxt.i && nxt.sym !== cur.sym);
+    });
+    if (chordChanged && analysis && analysis.fromChords) { renderBoard(); renderChordTip(); }
+  }
+
+  // Under the key: what to aim for over the chord now.
+  function renderChordTip() {
+    const el = $('lpChordTip');
+    const g = progActive() && analysis ? nowGuide() : null;
+    el.hidden = !g;
+    if (!g) return;
+    const sym = progNow ? progNow.slot.sym : prog.bars[0][0];
+    const tones = g.guideFirst.map((t) => `<b class="tn tn-${t.role}">${esc(pcName(t.pc, sym))}</b> <small>${esc(t.label)}</small>`).join(' · ');
+    const scale = g.scaleName ? `${esc(T.noteName(g.rootPc, progFlat() || /♭/.test(g.name)))} ${esc(g.scaleName)}` : 'its scale';
+    el.innerHTML = `Over <b>${esc(g.name)}</b>, land on ${tones}. The 3rd and 7th say the most about the chord. For the notes in between: <b>${scale}</b>, ${esc(g.why)}.`;
   }
 
   // ---------- the download ----------
@@ -987,6 +1207,9 @@
     $('lpPlay').innerHTML = running ? 'Stop all <kbd>Enter</kbd>' : 'Play all <kbd>Enter</kbd>';
     $('lpPlay').disabled = !tracks.some((t) => t.info.len) && !running;
     document.querySelector('#lpLenSeg [data-value="1"]').textContent = tempo ? '1 bar' : '1 cycle';
+    $('lpLenSeg').classList.toggle('dim', progActive());
+    $('lpLenSeg').title = progActive() ? `Following chords: a new loop is the whole progression (${prog.bars.length} bars)` : '';
+    renderProg();
     renderTracks();
   }
 
@@ -1019,8 +1242,26 @@
     if (engine.ctx) engine.click(engine.ctx.currentTime, taps.length === 1, G ? G.mix.clickBus : engine.out);
   }
   $('lpTap').addEventListener('click', (e) => { e.currentTarget.blur(); ensureAudio().catch(() => {}); tap(); });
-  $('lpMeter').addEventListener('change', (e) => { if (running) stopTransport(); settings.beats = Number(e.target.value); save(); render(); });
-  seg('lpModeSeg', (v) => { if (anyLoop()) return; settings.mode = v; grid = null; save(); render(); });
+  $('lpMeter').addEventListener('change', (e) => { if (running) stopTransport(); settings.beats = Number(e.target.value); save(); render(); analyse(); });
+  seg('lpModeSeg', (v) => { if (anyLoop()) return; settings.mode = v; grid = null; save(); render(); analyse(); });
+  // chords to follow
+  $('lpProgOn').addEventListener('change', (e) => {
+    prog.on = e.target.checked;
+    if (prog.on && settings.mode !== 'tempo' && !anyLoop()) { settings.mode = 'tempo'; grid = null; }
+    save();
+    progNow = null;
+    render();
+    analyse();
+  });
+  $('lpProgPreset').addEventListener('change', (e) => {
+    const p = PG.presetById(e.target.value);
+    if (p) setProg(PG.parse(p.bars, 0).bars, { preset: p.id });
+    else { prog.preset = 'custom'; save(); renderProg(); }
+  });
+  $('lpProgKey').addEventListener('change', (e) => setProg(prog.bars, { preset: prog.preset, key: Number(e.target.value) }));
+  $('lpProgText').addEventListener('change', applyProgText);
+  $('lpProgText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } });
+  $('lpProgNew').addEventListener('click', (e) => { e.currentTarget.blur(); newChords(); });
   seg('lpLenSeg', (v) => { settings.length = Number(v); save(); render(); });
   seg('lpAfterSeg', (v) => { settings.after = v; save(); render(); });
   seg('lpToneSeg', (v) => { settings.tone = v; save(); applyMonitor(); });
@@ -1068,6 +1309,7 @@
     else if (k === 's' || k === 'S') { tracks[sel].solo = !tracks[sel].solo; for (let i = 0; i < TRACKS; i++) mixChanged(i); }
     else if (k === 't' || k === 'T') { ensureAudio().catch(() => {}); tap(); }
     else if (k === 'k' || k === 'K') $('lpClick').click();
+    else if (k === 'c' || k === 'C') { if (prog.on) newChords(); }
   });
 
   window.addEventListener('beforeunload', (e) => {
@@ -1095,7 +1337,9 @@
   });
 
   buildTracks();
+  buildProgControls();
   render();
+  analyse();
   renderLat();
   renderKey();
   applyRecLevel();

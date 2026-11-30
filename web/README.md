@@ -420,7 +420,7 @@ The data gives each character a single reading. `js/zh.js` adds the readings tha
 
 ## Looper (`looper.html`)
 
-A four-track looper for building music out of your own playing: lay down a bass line, chords and a riff, then solo over them. The page tells you which key the loops are in and which scale to solo with.
+A four-track looper for building music out of your own playing: lay down a bass line, chords and a riff, then solo over them. The page tells you which key the loops are in and which scale to solo with. With **Chords to follow** it shows a progression in time with the bars, so you can record it from the screen and then solo over it (see [below](#chords-to-follow)).
 
 - **Tempo or Free.** In **Tempo** mode, loops snap to bars of a tempo (40–240 bpm, 3/4 to 7/4), with an optional count-in, click and drum groove: rock, half-time, four on the floor, funk 16ths, shuffle or a rim-click ballad. In **Free** mode there's no tempo: your first loop sets the length (the *cycle*) that every later loop snaps to. Once a loop exists, the tempo is locked.
 - **One button per track**, as on a looper pedal: record → play → overdub → play. **New loops** can run until you press again (ending on the nearest bar line) or stop by themselves after 1, 2, 4 or 8 bars. **Then** sets what happens when a loop closes: play it, go straight into overdub, or select the next track.
@@ -453,6 +453,37 @@ A relative major and minor (C major and A minor) have the same notes, so the pro
 **Hands-free, checked end to end** in Chromium, with a fake mic playing real guitar notes. *When I play* plus *Record next*, with tracks of 2, 1, 1 and 1 bars, took one press: track 1 started on the first note (and the grid and drums with it), and each track took over exactly on the bar line. The recorded loop starts 5 ms before the attack the detector reported: the level profile from the loop's first sample matches the file's own, read from 5 ms before that attack.
 
 **Checked against:** ten synthetic chord progressions in eight keys, including Am F C G, which K–S hears as C major and either reading is fair; the six real guitar recordings in `test/data`, where the strongest pitch class and the bass note of each are right; and an E + G + E chord of real strings, which reads as E minor. The loop engine is tested sample by sample, with a real low E through it at a 23 ms round trip: it plays back exactly, with no click at the seam.
+
+### Chords to follow
+
+You get a chord progression on screen and play it into track 1 as it comes round. Then you solo over your own rhythm part on tracks 2–4.
+
+- **Turn on *Chords to follow*.** Pick a progression: blues (12-bar, quick change, minor), ii–V–I, the Andalusian cadence, I–♭VII–IV, or any of the Song writing page's (Canon, 4536, 1564, 6415, and the rest). Pick a key. Or type your own chords, with letters (`Am | F | C G | E7`) or 簡譜 numbers (`6m | 4 | 1,5 | 3`). Use `|` between bars; with no `|`, each chord gets a bar. Typed letter names set the key menu themselves. **🎲 New chords** (<kbd>C</kbd>) writes a 4-bar progression from the same model as the Song writing page.
+- **Follow it.** The panel shows the chord **now**, big enough to read from a music stand, with its notes. It shows the **next** different chord with a countdown in beats, and the chart with the bar that's playing. It turns amber on the beat before a change. During the count-in it shows *Get ready* and the first chord.
+- **One loop, the whole progression.** While you follow chords, a new loop is as long as the progression (a 12-bar blues records 12 bars), unless the track's own **Bars** says otherwise. The chords start with the first loop, so they stay lined up with what you recorded. They're locked once a loop exists; **Clear all** unlocks them.
+- **Solo over it.** The key card takes its key from the chords, not from the audio. It suggests scales for the whole progression as before. Under that, it says what to land on over the chord that's playing now: its tones, the 3rd and 7th first, plus a scale for the notes in between. On the neck, the chosen box shows the current chord's tones in colour, changing with the chords: root red, 3rd amber, 5th blue, 7th purple, each labeled R, ♭3, 5, ♭7. The rest of the box is dim. A chord tone the box's scale doesn't have, such as G♯ over E in A minor, is added inside the box's frets with a dashed ring.
+
+**How each chord's scale is chosen** (`js/progression.js`, `guide()`).
+
+- *Where it comes from.* It follows [Impro-Visor](https://github.com/Impro-Visor/Impro-Visor) (Keller et al., Harvey Mudd College, *Impro-Visor: An Interactive Tool for Learning Improvisation through Composition*). We read its chord vocabulary, `vocab/My.voc`. For each chord it lists the chord tones, color tones, approach tones, a priority, and scales, best first. The priority for C7 is B♭ E G C: the 7th and 3rd come first. Its advice sorts every note into chord, color, approach or other tones.
+- *A chord in the key* takes the key's mode on its own root. My.voc lists these first: major or Lydian for a major triad, Dorian, Aeolian or Phrygian for a minor one, Mixolydian for a 7th, and Locrian for m7♭5. This is chord-scale theory (Nettles & Graf, *The Chord Scale Theory & Jazz Harmony*, 1997; we went by the theory as Impro-Visor encodes it, not the book itself).
+- *A chord outside the key* takes the key's notes, changed where the chord changes them. That's the rule the Song writing page's melodies use (`SongTheory.alterations`), and it's kept when the result is still a mode of a major scale: B♭ in C gives B♭ Lydian. Otherwise:
+  - A dominant 7th that resolves a 5th down keeps those changed notes. E7 → Am gives E Phrygian dominant, and A7 → Dm gives A Mixolydian ♭6.
+  - Any other dominant 7th takes Mixolydian, Impro-Visor's first choice for a 7th chord. This covers the IV7 of a blues.
+  - A chord the parallel minor key has is borrowed from it. Fm in C gives F Dorian, and A♭ gives A♭ Lydian. For Cm, My.voc lists "G harmonic major", the same relation.
+
+**How the key is found.** The progression's notes are weighted by how long each chord sounds, plus the bass once more. They go through the Krumhansl–Schmuckler key finding above, limited to the major key the chords are written in and its relative minor. The first chord's bass breaks a tie between those two. `test/progression.test.js` checks this on the 691 POP909 songs in `js/chorddata.js`, each labeled major or minor:
+
+| Method | Whole song | Verse alone | Chorus alone |
+| --- | --- | --- | --- |
+| Best of all 24 keys (what the audio analysis does) | 87.8% | 77.0% | 62.8% |
+| The first chord is home | 86.3% | 87.6% | 74.4% |
+| The written key or its relative minor | 93.3% | 89.9% | 81.9% |
+| **The same, with the first bass as tie-break (used)** | **94.5%** | **90.9%** | **82.2%** |
+
+The chart's layout follows a lead sheet. The idea of showing the next chord before you hear it, with a countdown, is [JamPilot](https://sourceforge.net/projects/jampilot/)'s (MIT), which shows chords ahead of time from live audio.
+
+**Not checked end to end:** recording a loop while the chart follows it. The headless browser here couldn't run the audio, so only the page itself was loaded and its controls tried. The timing comes from the same bar grid the loops use, and the chord at each beat is tested in `test/progression.test.js`.
 
 ## Using a USB audio interface (BOSS KATANA:GO and others)
 
@@ -533,6 +564,8 @@ Tips:
 | `looper.html`, `css/looper.css`, `js/looper-app.js` | Looper page, styles and UI wiring: transport and beat, tracks, monitoring, timing offset, key card, WAV download |
 | `js/looper-worklet.js` | The loop engine (`LoopCore`) and the AudioWorklet that runs it: record, overdub layers, undo/redo, feedback, reverse, ½×/2×, ×2, crossfades, latency |
 | `js/looper.js` | Looper logic (no DOM): quantizing to the bar, where a play-triggered recording starts, chain order, drum grooves, chroma with a harmonic sieve, Krumhansl–Schmuckler key finding, bass note, scale suggestions, mix length, WAV encoder |
+| `js/progression.js` | Chords to follow (no DOM): presets, parsing letter names and 簡譜, where each chord falls in the bar, the chord at a beat and the next change, the key of the chords, the chord tones and scale for each chord |
+| `test/progression.test.js` | Parsing, timing, chord scales (diatonic, secondary dominants, borrowed chords), and the key on the 691 POP909 songs: `node web/test/progression.test.js` |
 | `test/looper.test.js` | Loop engine (sample-exact playback, latency, seam, overdub, undo/redo, feedback, reverse, ½×, ×2), quantizing, grooves, key finding on synthetic and real guitar, WAV: `node web/test/looper.test.js` |
 | `write.html`, `css/write.css`, `js/write-app.js` | Song writing page, styles and UI wiring |
 | `js/pinyin-data.js`, `tools/gen-pinyin.swift` | Pinyin and tone for every common character, and the script that generates it |
