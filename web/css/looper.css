@@ -123,3 +123,55 @@
   .lp-sub { text-align: left; }
   .lp-knobs input[type="range"] { width: 64px; }
 }
+
+/* ---------- chords to follow ---------- */
+.lp-prog { display: grid; gap: 12px; padding: 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line-2); min-width: 0; }
+.lp-prog[data-on="true"] { border-color: color-mix(in srgb, var(--pearl) 35%, transparent); }
+.lp-prog-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.lp-prog-on .fine { display: block; margin-top: 2px; }
+.lp-prog-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lp-prog-ctl select { max-width: 100%; padding: 6px 8px; border-radius: 9px; background: var(--card); border: 1px solid var(--line-2); font-size: 13px; }
+.lp-prog-ctl select:disabled, .lp-prog-text:disabled { opacity: 0.55; cursor: not-allowed; }
+.lp-prog-body { display: grid; gap: 12px; min-width: 0; }
+.lp-prog-body[hidden] { display: none; }
+.lp-prog-text { width: 100%; min-width: 0; padding: 8px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line-2); color: var(--text); font: 600 15px var(--mono); }
+.lp-prog-text:focus { outline: 2px solid var(--pearl); outline-offset: 1px; }
+
+/* now and next: big enough to read from a music stand */
+.lp-prog-now { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+.lp-now, .lp-next { display: grid; align-content: start; gap: 2px; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line-2); min-width: 0; }
+.lp-now small, .lp-next small { font-size: 12px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; }
+.lp-now b { font-size: clamp(40px, 7vw, 64px); line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; color: var(--pearl); overflow-wrap: anywhere; }
+.lp-next b { font-size: clamp(26px, 4.4vw, 40px); line-height: 1.1; font-weight: 750; color: var(--muted); overflow-wrap: anywhere; }
+.lp-now span { display: flex; flex-wrap: wrap; gap: 8px; font: 700 15px var(--mono); }
+#lpNextBeats { font-size: 13px; color: var(--faint); }
+.lp-prog-now.soon .lp-next { border-color: var(--third); }
+.lp-prog-now.soon .lp-next b { color: #fcd34d; }
+.tn-root { color: #fca5a5; }
+.tn-third { color: #fcd34d; }
+.tn-fifth { color: #93c5fd; }
+.tn-seventh { color: #d8b4fe; }
+.tn-flavor { color: #5eead4; }
+
+/* the chart: bars of chord symbols, the bar playing filled as it goes */
+.lp-prog-chart { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.lp-cell { position: relative; display: flex; align-items: center; justify-content: space-around; gap: 4px; min-height: 48px; padding: 14px 6px 6px; border-radius: 9px; background: var(--card); border: 1px solid var(--line-2); overflow: hidden; }
+.lp-cell-n { position: absolute; left: 6px; top: 3px; font: 600 10.5px var(--mono); color: var(--faint); }
+.lp-ch { position: relative; z-index: 1; font-weight: 750; font-size: 17px; color: var(--muted); white-space: nowrap; }
+.lp-ch.on { color: var(--pearl); }
+.lp-ch.next { color: #fcd34d; }
+.lp-cell.now { border-color: var(--pearl); }
+.lp-cell-fill { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p, 0%); background: var(--pearl); }
+
+/* the key card: the chord now */
+.lp-chord-tip { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+.lp-chord-tip small { color: var(--faint); font-size: 11.5px; }
+.fb-dot.deg.dim { opacity: 0.45; }
+.fb-dot.deg.dim .fb-dot-bg { r: 10px; }
+.fb-dot.deg.out .fb-dot-bg { stroke: #fff; stroke-width: 2.5; stroke-dasharray: 3 2; }
+
+@media (max-width: 560px) {
+  .lp-prog-now { grid-template-columns: 1fr 1fr; }
+  .lp-prog-chart { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-ch { font-size: 15px; }
+}

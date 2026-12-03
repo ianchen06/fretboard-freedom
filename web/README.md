@@ -10,7 +10,7 @@ The browser only allows microphone access on `localhost` or `https`, so serve th
 python3 -m http.server 8765 --directory web
 ```
 
-Then open http://localhost:8765/tuner.html (Tuner), http://localhost:8765/pickups.html (Pickup height), http://localhost:8765/session.html (Daily session), http://localhost:8765 (Find any note), http://localhost:8765/scales.html (Scales), http://localhost:8765/licks.html (Call & response), http://localhost:8765/rhythm.html (Rhythm) or http://localhost:8765/write.html (Song writing) in Chrome, Edge, Firefox or Safari and click **Enable microphone**.
+Then open http://localhost:8765/tuner.html (Tuner), http://localhost:8765/pickups.html (Pickup height), http://localhost:8765/session.html (Daily session), http://localhost:8765 (Find any note), http://localhost:8765/scales.html (Scales), http://localhost:8765/licks.html (Call & response), http://localhost:8765/rhythm.html (Rhythm), http://localhost:8765/write.html (Song writing), http://localhost:8765/looper.html (Looper) or http://localhost:8765/tonelab.html (Tone lab) in Chrome, Edge, Firefox or Safari and click **Enable microphone**.
 
 ### On a phone or tablet (iPhone Safari, Android Chrome)
 
@@ -420,7 +420,7 @@ The data gives each character a single reading. `js/zh.js` adds the readings tha
 
 ## Looper (`looper.html`)
 
-A four-track looper for building music out of your own playing: lay down a bass line, chords and a riff, then solo over them. The page tells you which key the loops are in and which scale to solo with.
+A four-track looper for building music out of your own playing: lay down a bass line, chords and a riff, then solo over them. The page tells you which key the loops are in and which scale to solo with. With **Chords to follow** it shows a progression in time with the bars, so you can record it from the screen and then solo over it (see [below](#chords-to-follow)).
 
 - **Tempo or Free.** In **Tempo** mode, loops snap to bars of a tempo (40–240 bpm, 3/4 to 7/4), with an optional count-in, click and drum groove: rock, half-time, four on the floor, funk 16ths, shuffle or a rim-click ballad. In **Free** mode there's no tempo: your first loop sets the length (the *cycle*) that every later loop snaps to. Once a loop exists, the tempo is locked.
 - **One button per track**, as on a looper pedal: record → play → overdub → play. **New loops** can run until you press again (ending on the nearest bar line) or stop by themselves after 1, 2, 4 or 8 bars. **Then** sets what happens when a loop closes: play it, go straight into overdub, or select the next track.
@@ -453,6 +453,102 @@ A relative major and minor (C major and A minor) have the same notes, so the pro
 **Hands-free, checked end to end** in Chromium, with a fake mic playing real guitar notes. *When I play* plus *Record next*, with tracks of 2, 1, 1 and 1 bars, took one press: track 1 started on the first note (and the grid and drums with it), and each track took over exactly on the bar line. The recorded loop starts 5 ms before the attack the detector reported: the level profile from the loop's first sample matches the file's own, read from 5 ms before that attack.
 
 **Checked against:** ten synthetic chord progressions in eight keys, including Am F C G, which K–S hears as C major and either reading is fair; the six real guitar recordings in `test/data`, where the strongest pitch class and the bass note of each are right; and an E + G + E chord of real strings, which reads as E minor. The loop engine is tested sample by sample, with a real low E through it at a 23 ms round trip: it plays back exactly, with no click at the seam.
+
+### Chords to follow
+
+You get a chord progression on screen and play it into track 1 as it comes round. Then you solo over your own rhythm part on tracks 2–4.
+
+- **Turn on *Chords to follow*.** Pick a progression: blues (12-bar, quick change, minor), ii–V–I, the Andalusian cadence, I–♭VII–IV, or any of the Song writing page's (Canon, 4536, 1564, 6415, and the rest). Pick a key. Or type your own chords, with letters (`Am | F | C G | E7`) or 簡譜 numbers (`6m | 4 | 1,5 | 3`). Use `|` between bars; with no `|`, each chord gets a bar. Typed letter names set the key menu themselves. **🎲 New chords** (<kbd>C</kbd>) writes a 4-bar progression from the same model as the Song writing page.
+- **Follow it.** The panel shows the chord **now**, big enough to read from a music stand, with its notes. It shows the **next** different chord with a countdown in beats, and the chart with the bar that's playing. It turns amber on the beat before a change. During the count-in it shows *Get ready* and the first chord.
+- **One loop, the whole progression.** While you follow chords, a new loop is as long as the progression (a 12-bar blues records 12 bars), unless the track's own **Bars** says otherwise. The chords start with the first loop, so they stay lined up with what you recorded. They're locked once a loop exists; **Clear all** unlocks them.
+- **Solo over it.** The key card takes its key from the chords, not from the audio. It suggests scales for the whole progression as before. Under that, it says what to land on over the chord that's playing now: its tones, the 3rd and 7th first, plus a scale for the notes in between. On the neck, the chosen box shows the current chord's tones in colour, changing with the chords: root red, 3rd amber, 5th blue, 7th purple, each labeled R, ♭3, 5, ♭7. The rest of the box is dim. A chord tone the box's scale doesn't have, such as G♯ over E in A minor, is added inside the box's frets with a dashed ring.
+
+**How each chord's scale is chosen** (`js/progression.js`, `guide()`).
+
+- *Where it comes from.* It follows [Impro-Visor](https://github.com/Impro-Visor/Impro-Visor) (Keller et al., Harvey Mudd College, *Impro-Visor: An Interactive Tool for Learning Improvisation through Composition*). We read its chord vocabulary, `vocab/My.voc`. For each chord it lists the chord tones, color tones, approach tones, a priority, and scales, best first. The priority for C7 is B♭ E G C: the 7th and 3rd come first. Its advice sorts every note into chord, color, approach or other tones.
+- *A chord in the key* takes the key's mode on its own root. My.voc lists these first: major or Lydian for a major triad, Dorian, Aeolian or Phrygian for a minor one, Mixolydian for a 7th, and Locrian for m7♭5. This is chord-scale theory (Nettles & Graf, *The Chord Scale Theory & Jazz Harmony*, 1997; we went by the theory as Impro-Visor encodes it, not the book itself).
+- *A chord outside the key* takes the key's notes, changed where the chord changes them. That's the rule the Song writing page's melodies use (`SongTheory.alterations`), and it's kept when the result is still a mode of a major scale: B♭ in C gives B♭ Lydian. Otherwise:
+  - A dominant 7th that resolves a 5th down keeps those changed notes. E7 → Am gives E Phrygian dominant, and A7 → Dm gives A Mixolydian ♭6.
+  - Any other dominant 7th takes Mixolydian, Impro-Visor's first choice for a 7th chord. This covers the IV7 of a blues.
+  - A chord the parallel minor key has is borrowed from it. Fm in C gives F Dorian, and A♭ gives A♭ Lydian. For Cm, My.voc lists "G harmonic major", the same relation.
+
+**How the key is found.** The progression's notes are weighted by how long each chord sounds, plus the bass once more. They go through the Krumhansl–Schmuckler key finding above, limited to the major key the chords are written in and its relative minor. The first chord's bass breaks a tie between those two. `test/progression.test.js` checks this on the 691 POP909 songs in `js/chorddata.js`, each labeled major or minor:
+
+| Method | Whole song | Verse alone | Chorus alone |
+| --- | --- | --- | --- |
+| Best of all 24 keys (what the audio analysis does) | 87.8% | 77.0% | 62.8% |
+| The first chord is home | 86.3% | 87.6% | 74.4% |
+| The written key or its relative minor | 93.3% | 89.9% | 81.9% |
+| **The same, with the first bass as tie-break (used)** | **94.5%** | **90.9%** | **82.2%** |
+
+The chart's layout follows a lead sheet. The idea of showing the next chord before you hear it, with a countdown, is [JamPilot](https://sourceforge.net/projects/jampilot/)'s (MIT), which shows chords ahead of time from live audio.
+
+**Not checked end to end:** recording a loop while the chart follows it. The headless browser here couldn't run the audio, so only the page itself was loaded and its controls tried. The timing comes from the same bar grid the loops use, and the chord at each beat is tested in `test/progression.test.js`.
+
+## Tone lab (`tonelab.html`)
+
+Turn a guitar's knobs, its pickup switch and an amp's knobs, hear the result, and watch the waveform change at each stage on the way to the speaker.
+
+- **Two sources.** **Modelled guitar** plucks a modelled string: a single note, a chord, a power chord or a short blues lick. You can set where you pick, how hard, and how sharp the pick is. Tick **Loop it** to keep it playing while you turn knobs. **My guitar** sends your own guitar, through an audio interface, into the modelled amp. Your guitar's knobs are then the real ones, so only the amp is modelled. Use headphones.
+- **Guitars.** Les Paul style (two humbuckers, a volume and tone for each, a 3-way switch, modern or ’50s wiring), P-90 guitar (the same wiring with P-90s), Strat style (5-way switch, master volume, Tone 1 for the neck and middle, Tone 2 for the bridge) and Telecaster style (3-way, volume, tone). The **Cable** slider sets the cable's capacitance.
+- **Amps.** Fender-style clean (after a blackface Twin Reverb), Marshall-style crunch (after a JCM800 2203), Vox-style chime (after an AC30 Top Boost) and BOSS Katana style (Clean, Crunch, Brown, Lead, Acoustic, on the KATANA's knobs). The **Speaker cabinet** tick box turns the cabinet on and off. **Listening level** only changes how loud you hear it: it comes after the amp, and a limiter keeps it safe.
+- **The views.**
+  - *The waveform at each stage*: the string at the pickup, the guitar's output, after the pre-amp, and at the speaker, with peak volts.
+  - *Oscilloscope*: any one stage, big, triggered so a steady note stands still. Freeze it with <kbd>F</kbd>.
+  - *Spectrum*: the guitar's output and the speaker's sound.
+  - *Frequency response*: the guitar, the tone stack, the cabinet and all three together, redrawn as you turn knobs.
+- **Keys:** <kbd>Space</kbd> plucks again, <kbd>Esc</kbd> stops, <kbd>F</kbd> freezes the scope. Knobs: drag up or down (hold Shift for fine steps), use the wheel or the arrow keys, or double-click to reset.
+
+### How the model works
+
+`js/tonelab.js` holds the model, with no DOM. `js/tonelab-app.js` turns it into Web Audio nodes.
+
+- **Strings.** Each note is a sum of its vibration modes. A stiff string's partials are stretched: f<sub>n</sub> = n·f<sub>0</sub>·√((1 + Bn²)/(1 + B)) (Fletcher, *Normal vibration frequencies of a stiff piano string*, JASA 36, 1964). The pluck is a triangle at the pick point, softened by the pick. Each mode decays at its own rate in dB/s, a + b·f.
+  - **B and the loss are fitted to the real electric low E** in `test/data/guitar-electric-E2.s16`, and `test/tonelab.test.js` fits them again from the recording. It finds B = 3.8×10⁻⁵ against the model's 4.4×10⁻⁵. The partials fall an average of 16.1 dB/s between 0.3 s and 1.05 s, against 14.5 dB/s in the model.
+  - These replace a first fit (B = 1.35×10⁻⁴, 3 + 0.0068·f dB/s) that searched too narrow a band for the stretched upper partials and used windows that ran into the note's quiet tail. That fit was 3× too stiff, and its partials rang 3× too long.
+  - A real string decays faster still in its first 0.3 s, because its two planes of vibration trade energy. The model uses one rate per partial.
+- **Pickups.** A pickup senses the string's velocity where it sits: mode n is weighted by sin(nπd/L), d being its distance from the bridge. The weight is averaged over the pickup's magnetic window, and over both coils of a humbucker. This is why the neck pickup, near a quarter of the string, nearly loses the 4th harmonic, and why Strat positions 2 and 4 sound hollow.
+- **The guitar circuit** is solved node by node (complex nodal analysis) at every frequency:
+  - Each pickup is an EMF behind its coil's resistance and inductance, with its winding capacitance across it.
+  - Then come the volume pots (audio taper, 10% at half-way), the tone pots and 22 nF capacitors, the cable, and the amp's 1 MΩ input.
+  - Gibson wiring has a volume and a tone per pickup. The switch picks the volume pots' wipers, so in the middle position one volume at 0 silences both. ’50s wiring takes the tone from the volume's wiper.
+  - Fender wiring switches the pickups to one master volume, with the tones on the switched node.
+  - The page plays each pickup's response as a convolution. The impulse response is the inverse FFT of the circuit's response, rolled off above 19 kHz and delayed 0.7 ms so it has no echo. The test checks that its spectrum is the circuit's.
+- **Tone stacks.** These are Yeh & Smith's closed form for the Fender/Marshall/Vox tone stack (D. T. Yeh and J. O. Smith, *Discretization of the ’59 Fender Bassman tone stack*, DAFx-06, 2006). The component values and the knob tapers come from Yeh's code in the [CAPS](http://quitte.de/dsp/caps.html) plugin suite, which [guitarix](https://github.com/brummer10/guitarix) uses too: Twin Reverb AA270, JCM800 2203, AC30 (CAPS marks it approximate) and Bassman 5F6-A. The test solves the same circuit node by node, at every setting of every stack, and gets the formula's answer to 0.0000 dB.
+- **Gain stages.** Each triode stage is a coupling high-pass, then a gain, then an asymmetric soft clip, then a roll-off. The clip is softer on the side where the grid conducts and harder at cutoff. The power amp clips symmetrically, and an EL84's single-ended lean is added for the Vox. Each amp's stages are in its circuit's order (the Marshall has two stages and a cathode follower before its tone stack). This block approach is from Pakarinen & Yeh, *A review of digital techniques for modeling vacuum-tube guitar amplifiers* (Computer Music Journal 33(2), 2009). The clipping uses tanh curves, not a fitted tube model. In the browser they're WaveShaperNodes, 4× oversampled.
+- **Cabinets** are a handful of filters each: a bass cut below the speaker's resonance, a bump at that resonance, a dip in the low mids, a presence peak at 2–3 kHz and a steep treble roll-off. They're our approximations, not measured impulse responses.
+
+**What the tests check** (`node web/test/tonelab.test.js`):
+
+- The stacks: the closed form against nodal analysis, the Fender mid scoop, and the bass cut.
+- The guitars' loaded resonance:
+  - every position of every guitar falls between 1.8 and 5.5 kHz;
+  - with 500 pF of cable: Les Paul about 3 kHz, P-90 about 2 kHz, Strat 3.8 kHz (5 kHz in positions 2 and 4), Tele 3.3–3.5 kHz.
+- The guitars' controls:
+  - a long cable lowers the peak, and tone at 0 removes it;
+  - volume at 5 loses the peak, and ’50s wiring keeps more of it;
+  - the Les Paul's middle position with one volume at 0 is silent;
+  - each Strat tone knob works on its own pickups.
+- The impulse responses: the tail dies out inside the buffer, and the spectrum is H.
+- Where each pickup sits on the string.
+- The amps' distortion for a 196 Hz sine:
+  - Fender: 0.2% at volume 2, 23% at 10;
+  - Marshall at gain 6: 16%;
+  - Vox: 0.2% clean, 15% at 10;
+  - Katana: Clean < Crunch < Brown.
+- The strings against the real recording, and each guitar's level (a strum peaks between 0.2 and 3 V of EMF).
+
+**Sources and estimates.**
+
+- *Primary:* Yeh & Smith's tone stack paper; CAPS and guitarix source code for the stack values; Pakarinen & Yeh's review; and the real recording.
+- *Secondary* (the maker's figures, quoted by retailers and forums, not from Seymour Duncan's own site, which this environment couldn't reach):
+  - the pickups' resistance, inductance and resonant peaks: Seymour Duncan '59 (neck 7.43 kΩ, 6.8 kHz; bridge 8.13 kΩ, 6.0 kHz), SSL-1 (6.4 kΩ, 9 kHz), STL-1B (7.6 kΩ, 8.5 kHz) and SP90-1 (8.22 and 9.35 kΩ, 4.3 and 3.8 kHz);
+  - the P-90's 7.4 H, from Antiquity's listing;
+  - Helmuth Lemme's 2–5 kHz range for a loaded pickup's resonance (*The Secrets of Electric Guitar Pickups*), as others quote it.
+- *Our estimates:* the inductances that weren't listed, the Tele neck pickup (no published peak found), where each pickup sits on the string, the pots' audio-taper curve between its ends, the cabinets, each stage's gain and clipping levels (set so each amp cleans up and breaks up where its knobs suggest), and the EMF scale (a hard strum on a Les Paul's bridge pickup peaks near 1 V).
+- *Not published:* BOSS doesn't publish the KATANA's circuits, so each Katana type borrows the nearest tube amp above: Clean the Fender, Crunch the Vox, Brown and Lead the Marshall with more gain, and Acoustic the Fender with no cabinet.
+
+**Not checked end to end:** playing it in a browser. The audio couldn't run in the headless browser here, so the page was loaded and its controls tried, but nothing was listened to. The Web Audio graph runs the same blocks as the model's offline `runAmp()`, which the tests check.
 
 ## Using a USB audio interface (BOSS KATANA:GO and others)
 
@@ -533,6 +629,11 @@ Tips:
 | `looper.html`, `css/looper.css`, `js/looper-app.js` | Looper page, styles and UI wiring: transport and beat, tracks, monitoring, timing offset, key card, WAV download |
 | `js/looper-worklet.js` | The loop engine (`LoopCore`) and the AudioWorklet that runs it: record, overdub layers, undo/redo, feedback, reverse, ½×/2×, ×2, crossfades, latency |
 | `js/looper.js` | Looper logic (no DOM): quantizing to the bar, where a play-triggered recording starts, chain order, drum grooves, chroma with a harmonic sieve, Krumhansl–Schmuckler key finding, bass note, scale suggestions, mix length, WAV encoder |
+| `js/progression.js` | Chords to follow (no DOM): presets, parsing letter names and 簡譜, where each chord falls in the bar, the chord at a beat and the next change, the key of the chords, the chord tones and scale for each chord |
+| `test/progression.test.js` | Parsing, timing, chord scales (diatonic, secondary dominants, borrowed chords), and the key on the 691 POP909 songs: `node web/test/progression.test.js` |
+| `tonelab.html`, `css/tonelab.css`, `js/tonelab-app.js` | Tone lab page, styles and UI wiring: knobs, the Web Audio graph (circuit and stack convolvers, oversampled gain stages, cabinet, limiter), the stage scopes, oscilloscope, spectrum and frequency response |
+| `js/tonelab.js` | The Tone lab's model (no DOM): plucked stiff strings and pickup positions, the guitar circuits by nodal analysis, the Yeh & Smith tone stacks, the amps' gain stages, cabinets, impulse responses |
+| `test/tonelab.test.js` | Tone stacks against nodal analysis, the guitars' resonance and controls, impulse responses, pickup positions, amp distortion, and the strings against a real electric guitar: `node web/test/tonelab.test.js` |
 | `test/looper.test.js` | Loop engine (sample-exact playback, latency, seam, overdub, undo/redo, feedback, reverse, ½×, ×2), quantizing, grooves, key finding on synthetic and real guitar, WAV: `node web/test/looper.test.js` |
 | `write.html`, `css/write.css`, `js/write-app.js` | Song writing page, styles and UI wiring |
 | `js/pinyin-data.js`, `tools/gen-pinyin.swift` | Pinyin and tone for every common character, and the script that generates it |
