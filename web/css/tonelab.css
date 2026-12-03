@@ -1,0 +1,77 @@
+/* Tone lab: the guitar and amp side by side, the waveform at each stage, then the scope, spectrum and
+   frequency response. Trace colours: grey = string, teal = guitar output, amber = pre-amp, pearl = speaker. */
+.tl-rig { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tl-panel, .tl-stages, .tl-view, .tl-ideas { padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }
+.tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.tl-head .card-kicker { margin-right: auto; }
+.tl-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.tl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.tl-small { font-size: 13px; color: var(--muted); }
+.seg.tl-wrap-seg, .tl-head .seg.seg-sm { flex-wrap: wrap; height: auto; }
+.tl-cab { font-size: 13px; }
+
+.tl-slider { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); min-width: 0; }
+.tl-slider input { width: 110px; accent-color: var(--teal); }
+.tl-slider output { min-width: 52px; font: 12.5px var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* knobs */
+.tl-knobs { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.tl-knob { display: grid; justify-items: center; gap: 2px; width: 70px; user-select: none; }
+.tl-dial { width: 58px; height: 58px; border-radius: 50%; cursor: ns-resize; touch-action: none; }
+.tl-dial:focus-visible { outline: 2px solid var(--pearl); outline-offset: 2px; }
+.tl-dial svg { width: 100%; height: 100%; display: block; }
+.tl-arc { fill: none; stroke: var(--line-2, #45454f); stroke-width: 4; stroke-linecap: round; }
+.tl-arc-on { fill: none; stroke: var(--third); stroke-width: 4; stroke-linecap: round; }
+#tlGuitarKnobs .tl-arc-on { stroke: var(--teal); }
+.tl-cap { fill: #2b2b33; stroke: #50505a; stroke-width: 1.5; }
+.tl-dial:hover .tl-cap { fill: #33333c; }
+.tl-ptr { stroke: var(--pearl); stroke-width: 3; stroke-linecap: round; }
+.tl-knob-val { font: 600 12.5px var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.tl-knob-label { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.2; }
+
+/* playing */
+.tl-play { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tl-play-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-play-btns [aria-pressed="true"] { border-color: var(--teal); color: #5eead4; }
+.tl-input { padding: 0; background: none; border: 0; }
+
+/* stages */
+.tl-chain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tl-stage { margin: 0; display: grid; gap: 6px; align-content: start; min-width: 0; position: relative; }
+.tl-stage + .tl-stage::before { content: "→"; position: absolute; left: -11px; top: 50px; color: var(--faint); font-size: 12px; }
+.tl-stage figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 13px; }
+.tl-v { font: 11.5px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-stage canvas { display: block; width: 100%; height: 90px; border-radius: 8px; background: var(--bg); }
+.tl-stage.off { opacity: 0.4; }
+.tl-stage .fine { margin: 0; }
+
+/* views */
+.tl-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tl-wide { grid-column: 1 / -1; }
+.tl-scope { display: block; width: 100%; height: 200px; border-radius: 10px; background: var(--bg); }
+.tl-resp { height: 260px; }
+.tl-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.lg { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin: 0 2px 0 8px; }
+.lg-out { background: var(--pearl); }
+.lg-guitar { background: var(--teal); }
+#tlFreeze[aria-pressed="true"] { border-color: var(--fifth); color: #93c5fd; }
+
+.tl-idea-list { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.tl-idea-list b { color: var(--text); }
+.tl-how summary { cursor: pointer; font-size: 13.5px; color: var(--muted); }
+
+@media (max-width: 980px) {
+  .tl-rig, .tl-views { grid-template-columns: minmax(0, 1fr); }
+  .tl-chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tl-stage:nth-child(3)::before { display: none; }
+}
+@media (max-width: 520px) {
+  .tl-panel, .tl-stages, .tl-view, .tl-ideas { padding: 14px; }
+  .tl-chain { grid-template-columns: minmax(0, 1fr); }
+  .tl-stage::before { display: none; }
+  .tl-knob { width: 62px; }
+  .tl-dial { width: 52px; height: 52px; }
+  .tl-slider input { width: 90px; }
+  .tl-scope { height: 170px; }
+  .tl-resp { height: 220px; }
+}

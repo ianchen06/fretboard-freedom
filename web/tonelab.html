@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tone lab · Fretboard Freedom</title>
+  <meta name="description" content="Turn a guitar's volume and tone knobs, its pickup switch and an amp's gain and EQ, hear what they do, and watch the waveform change at every stage: string, pickup, pre-amp and speaker.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23E5484D'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/tonelab.css?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Fretboard Freedom</span>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <nav class="pages" aria-label="Practices">
+        <a href="tuner.html">Tuner</a>
+        <a href="pickups.html">Pickup height</a>
+        <a href="session.html">Daily session</a>
+        <a href="index.html">Find any note</a>
+        <a href="scales.html">Scales</a>
+        <a href="licks.html">Call &amp; response</a>
+        <a href="rhythm.html">Rhythm</a>
+        <a href="write.html">Song writing 寫歌</a>
+        <a href="looper.html">Looper</a>
+        <a href="tonelab.html" aria-current="page">Tone lab</a>
+      </nav>
+    </div>
+    <button class="mic-pill" id="micPill" type="button" data-state="off">
+      <span class="mic-dot" aria-hidden="true"></span><span id="micPillText">Mic off</span>
+    </button>
+  </header>
+
+  <main class="wrap">
+    <!-- the rig: guitar → amp -->
+    <section class="tl-rig">
+      <div class="card tl-panel" id="tlGuitarCard">
+        <div class="tl-head">
+          <div class="card-kicker">Guitar</div>
+          <div class="seg seg-sm" id="tlSourceSeg" role="radiogroup" aria-label="Sound source">
+            <button type="button" data-value="synth" title="A modelled guitar: strings, pickups and controls">Modelled guitar</button>
+            <button type="button" data-value="live" title="Your guitar through an audio interface into the modelled amp">My guitar</button>
+          </div>
+        </div>
+        <div id="tlSynthBox" class="tl-box">
+          <div class="seg seg-sm tl-wrap-seg" id="tlGuitarSeg" role="radiogroup" aria-label="Guitar"></div>
+          <div class="tl-row">
+            <span class="field-label">Pickup switch</span>
+            <div class="seg seg-sm tl-wrap-seg" id="tlSelSeg" role="radiogroup" aria-label="Pickup switch"></div>
+          </div>
+          <div class="tl-knobs" id="tlGuitarKnobs"></div>
+          <div class="tl-row tl-small">
+            <label class="tl-slider" title="The cable's capacitance, with the pickups' own: it sets where the pickup's resonant peak falls. About 100 pF per metre of a typical cable."><span>Cable</span><input type="range" id="tlCable" min="100" max="1200" step="50"><output id="tlCableVal"></output></label>
+            <div class="seg seg-sm" id="tlWiringSeg" role="radiogroup" aria-label="Wiring" title="Where the tone control connects: modern (to the pickup) or '50s (to the volume pot's wiper, which keeps more treble as you turn the volume down)">
+              <button type="button" data-value="modern">Modern wiring</button>
+              <button type="button" data-value="50s">’50s wiring</button>
+            </div>
+          </div>
+          <div class="tl-play">
+            <span class="field-label">Play</span>
+            <div class="tl-play-btns" id="tlShapes"></div>
+            <label class="check"><input type="checkbox" id="tlLoop"> <span>Loop it, so you can turn knobs while it plays</span></label>
+            <div class="tl-row tl-small">
+              <label class="tl-slider" title="Where the pick hits the string, measured from the bridge"><span>Pick</span><input type="range" id="tlPick" min="20" max="320" step="5"><output id="tlPickVal"></output></label>
+              <label class="tl-slider" title="How hard you pick"><span>Strength</span><input type="range" id="tlVel" min="10" max="100" step="5"><output id="tlVelVal"></output></label>
+              <label class="tl-slider" title="A soft or thin pick, or a hard one: a hard attack keeps more high harmonics"><span>Attack</span><input type="range" id="tlHard" min="0" max="100" step="5"><output id="tlHardVal"></output></label>
+            </div>
+          </div>
+        </div>
+        <div id="tlLiveBox" class="tl-box" hidden>
+          <p class="fine">Your guitar goes straight into the modelled amp, so its own knobs and switch are the real ones: turn them on the guitar. Use an audio interface (a KATANA:GO works) and headphones. A microphone would hear the speakers and feed back.</p>
+          <label class="tl-slider" title="How many volts a full-scale input stands for. An interface's input gain changes it, so set this by ear: a hard strum should read about 0.3–1 V at the guitar output."><span>Input = </span><input type="range" id="tlLiveScale" min="-20" max="12" step="1"><output id="tlLiveScaleVal"></output></label>
+          <div class="listen-card tl-input">
+            <div class="meter" title="Input level">
+              <div class="meter-fill" id="meterFill"></div>
+              <div class="meter-gate" id="meterGate"></div>
+            </div>
+            <div class="sens-row" hidden>
+              <label for="sens">Noise gate</label>
+              <input type="range" id="sens" min="0" max="100" step="1">
+              <button class="link-btn" id="calBtn" type="button">Auto-set</button>
+            </div>
+            <select id="deviceSelect" class="device" aria-label="Input device" hidden></select>
+            <div class="io-row" id="channelRow" hidden>
+              <span class="io-label">Channel</span>
+              <div class="seg seg-sm" id="channelSeg" role="radiogroup" aria-label="Input channel">
+                <button type="button" data-value="both">Both</button>
+                <button type="button" data-value="left">1 · Left</button>
+                <button type="button" data-value="right">2 · Right</button>
+              </div>
+            </div>
+            <label class="io-row" id="outputRow" hidden><span class="io-label">Output</span><select id="outputSelect" class="device" aria-label="Output device"></select></label>
+            <p class="fine io-tip" id="ioTip" hidden></p>
+            <button class="btn btn-mic" id="micBtn" type="button">Enable microphone</button>
+            <p class="fine" id="micNote">Plug the guitar into an interface, then turn the input on.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card tl-panel" id="tlAmpCard">
+        <div class="tl-head">
+          <div class="card-kicker">Amp</div>
+          <label class="check tl-cab"><input type="checkbox" id="tlCab"> <span>Speaker cabinet</span></label>
+        </div>
+        <div class="seg seg-sm tl-wrap-seg" id="tlAmpSeg" role="radiogroup" aria-label="Amp"></div>
+        <div class="seg seg-sm tl-wrap-seg" id="tlTypeSeg" role="radiogroup" aria-label="Amp type" hidden></div>
+        <p class="fine" id="tlAmpLike"></p>
+        <div class="tl-knobs" id="tlAmpKnobs"></div>
+        <div class="tl-row tl-small">
+          <label class="tl-slider" title="How loud you hear it: after the amp, so it doesn't change the amp's sound"><span>Listening level</span><input type="range" id="tlListen" min="0" max="100" step="1"><output id="tlListenVal"></output></label>
+        </div>
+        <p class="fine">The amp's own volume and gain change the sound (how hard each stage is driven). The listening level only changes how loud it is in your headphones, and a limiter keeps it safe.</p>
+      </div>
+    </section>
+
+    <!-- the chain, stage by stage -->
+    <section class="card tl-stages" aria-label="The waveform at each stage">
+      <div class="tl-head">
+        <div class="card-kicker">The waveform at each stage</div>
+        <div class="seg seg-sm" id="tlTimeSeg" role="radiogroup" aria-label="Time across each scope">
+          <button type="button" data-value="10">10 ms</button>
+          <button type="button" data-value="25">25 ms</button>
+          <button type="button" data-value="60">60 ms</button>
+        </div>
+      </div>
+      <div class="tl-chain" id="tlChain">
+        <figure class="tl-stage" data-tap="string"><figcaption><b>1 · String at the pickup</b><span class="tl-v" data-v="string"></span></figcaption><canvas></canvas><p class="fine">The voltage the strings make in the pickup coils: their motion, heard at each pickup's place on the string.</p></figure>
+        <figure class="tl-stage" data-tap="guitar"><figcaption><b>2 · Guitar output</b><span class="tl-v" data-v="guitar"></span></figcaption><canvas></canvas><p class="fine">After the pickup's coil, the volume and tone pots and the cable: what goes into the amp.</p></figure>
+        <figure class="tl-stage" data-tap="pre"><figcaption><b>3 · Pre-amp</b><span class="tl-v" data-v="pre"></span></figcaption><canvas></canvas><p class="fine">After the gain stages and the tone stack. Flattened tops are the tubes clipping.</p></figure>
+        <figure class="tl-stage" data-tap="out"><figcaption><b>4 · Speaker</b><span class="tl-v" data-v="out"></span></figcaption><canvas></canvas><p class="fine">After the power amp and the speaker cabinet: what you hear.</p></figure>
+      </div>
+    </section>
+
+    <section class="tl-views">
+      <div class="card tl-view">
+        <div class="tl-head">
+          <div class="card-kicker">Oscilloscope</div>
+          <div class="seg seg-sm" id="tlScopeSeg" role="radiogroup" aria-label="Which stage">
+            <button type="button" data-value="string">String</button>
+            <button type="button" data-value="guitar">Guitar</button>
+            <button type="button" data-value="pre">Pre-amp</button>
+            <button type="button" data-value="out">Speaker</button>
+          </div>
+          <button class="chip-btn" id="tlFreeze" type="button" aria-pressed="false" title="Hold the picture (F)">Freeze <kbd>F</kbd></button>
+        </div>
+        <canvas class="tl-scope" id="tlScope" role="img" aria-label="Oscilloscope"></canvas>
+        <p class="fine" id="tlScopeNote">A live trace, triggered on the rising edge so the wave stands still. Press a chord or play.</p>
+      </div>
+      <div class="card tl-view">
+        <div class="tl-head">
+          <div class="card-kicker">Spectrum</div>
+          <span class="fine tl-legend"><i class="lg lg-out"></i>Speaker <i class="lg lg-guitar"></i>Guitar output</span>
+        </div>
+        <canvas class="tl-scope" id="tlSpec" role="img" aria-label="Spectrum"></canvas>
+        <p class="fine">How strong each frequency is now. Clipping adds harmonics: turn the gain up and watch the top fill in.</p>
+      </div>
+      <div class="card tl-view tl-wide">
+        <div class="tl-head">
+          <div class="card-kicker">Frequency response</div>
+          <span class="fine tl-legend" id="tlRespLegend"></span>
+        </div>
+        <canvas class="tl-scope tl-resp" id="tlResp" role="img" aria-label="Frequency response of the guitar, tone stack and cabinet"></canvas>
+        <p class="fine" id="tlRespNote">The guitar's response from the string to the amp input (the pickup's resonant peak, then the roll-off), the amp's tone stack and the cabinet, as you set them. The total is the three together, for a quiet signal, before any clipping.</p>
+      </div>
+    </section>
+
+    <section class="card tl-ideas">
+      <div class="card-kicker">Things to try</div>
+      <ol class="tl-idea-list">
+        <li><b>The tone knob is a filter.</b> Turn a tone knob from 10 to 0 and watch the frequency response: the pickup's resonant peak drops and moves down. The tone capacitor takes the highs to ground.</li>
+        <li><b>Volume is not just volume.</b> On the Les Paul, turn the volume to 5: the highs go first (modern wiring). Switch to <b>’50s wiring</b> and do it again: more treble stays.</li>
+        <li><b>The middle position.</b> On the Les Paul, pick <b>Middle</b> and turn one volume to 0: both pickups go silent, because that pot grounds the shared output.</li>
+        <li><b>Positions 2 and 4 on the Strat.</b> Two pickups in parallel at different places on the string cancel some harmonics: the “quack”. Watch the waveform change shape.</li>
+        <li><b>Cable.</b> A long cable (1000 pF) moves the resonant peak down and darkens the sound, a short one brightens it.</li>
+        <li><b>Clean to crunch.</b> On the Fender, raise the Volume from 3 to 10 and watch the pre-amp waveform's tops flatten. The Marshall clips earlier, at three stages.</li>
+        <li><b>Where you pick.</b> Pick near the bridge (40 mm) and near the neck (250 mm): the string's own harmonics change before any electronics.</li>
+      </ol>
+      <details class="tl-how">
+        <summary>How it works</summary>
+        <p class="fine">The strings are a sum of their vibration modes (a stiff string, fitted to a real electric guitar's low E), plucked as a triangle at the pick. Each pickup hears the string's velocity where it sits, so its place on the string decides which harmonics it picks up. The pickups, pots, tone capacitors, cable and amp input are solved as a circuit at every frequency. The amps are gain stages that clip (grid conduction on one side, cutoff on the other), the real tone stack circuit of each amp (Yeh &amp; Smith), a power amp that clips softly, and an approximation of each cabinet. See the README for the sources and which figures are estimates.</p>
+      </details>
+    </section>
+  </main>
+
+  <script src="js/theory.js?v=4"></script>
+  <script src="js/pitch.js?v=7"></script>
+  <script src="js/audio.js?v=11"></script>
+  <script src="js/micpanel.js?v=9"></script>
+  <script src="js/band.js?v=4"></script>
+  <script src="js/tonelab.js?v=1"></script>
+  <script src="js/tonelab-app.js?v=1"></script>
+</body>
+</html>
