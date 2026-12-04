@@ -220,6 +220,30 @@ console.log('the strings, against a real electric guitar');
   check(real.b > 0 && mine.b > 0, 'higher partials die faster, in both');
 }
 
+console.log('the guitar volume knob vs loudness (the table in lessons.html, lesson 6)');
+{
+  const sr = 48000;
+  const n = 1 << 14;
+  const k0 = 67;
+  const sine = (v) => Float64Array.from({ length: n }, (_, i) => v * Math.sin((2 * Math.PI * k0 * i) / n));
+  const rms = (y) => Math.sqrt(y.reduce((a, v) => a + v * v, 0) / y.length);
+  const run = (id, kn, v) => {
+    const d = Object.fromEntries(TL.AMPS[id].knobs.map(([k, , x]) => [k, x]));
+    const y = TL.runAmp(sine(v), TL.ampChain(id, { ...d, ...kn }), sr);
+    return { db: 20 * Math.log10(rms(y)), thd: TL.thd(y, k0) };
+  };
+  const down = 10 ** (-12 / 20);
+  const drop = (id, kn) => { const a = run(id, kn, 0.8); const b = run(id, kn, 0.8 * down); return { d: b.db - a.db, t0: a.thd, t1: b.thd }; };
+  check(Math.abs(20 * Math.log10(TL.audioTaper(0.7)) + 11.8) < 0.2, 'a volume knob at 7 is about −12 dB');
+  const clean = drop('fender', { volume: 2 });
+  const edge = drop('fender', { volume: 7 });
+  const sat = drop('marshall', { gain: 6 });
+  console.log(`  −12 dB in: clean ${clean.d.toFixed(1)} dB, edge ${edge.d.toFixed(1)} dB (THD ${(100 * edge.t0).toFixed(0)}% → ${(100 * edge.t1).toFixed(0)}%), crunch ${sat.d.toFixed(1)} dB`);
+  check(Math.abs(clean.d + 11.5) < 0.6, 'clean: the speaker drops almost as much as the input');
+  check(Math.abs(edge.d + 9.5) < 0.6 && edge.t0 > 0.06 && edge.t1 < 0.02, 'edge of breakup: a few dB less than the input, and it cleans up');
+  check(sat.d > -1 && sat.t1 > 0.1, 'saturated: the level barely moves, and it stays dirty');
+}
+
 console.log('levels');
 {
   const sr = 24000;

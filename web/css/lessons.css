@@ -1,0 +1,25 @@
+/* Tone lessons (lessons.html): a reading page, one card per lesson, linked to the pages that show each idea. */
+.ls { max-width: 860px; gap: 18px; }
+.ls-head h1 { margin: 8px 0 6px; font-size: clamp(30px, 4.5vw, 42px); line-height: 1.1; }
+.ls-lede { margin: 0 0 14px; color: var(--muted); font-size: 16.5px; line-height: 1.55; }
+.ls-toc { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.ls-toc a { font-size: 13.5px; color: var(--text); text-decoration: none; border: 1px solid var(--line-2, var(--line)); border-radius: 8px; padding: 5px 10px; }
+.ls-toc a:hover { border-color: var(--pearl); color: var(--pearl); }
+.ls-card { padding: 20px 22px; display: grid; gap: 10px; scroll-margin-top: 16px; }
+.ls-card h2 { margin: 0; font-size: 23px; line-height: 1.2; }
+.ls-card h3 { margin: 8px 0 0; font-size: 16.5px; color: var(--pearl); }
+.ls-card p, .ls-card li { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--text); }
+.ls-card ul, .ls-card ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.ls-card a { color: var(--pearl); }
+.ls-card .fine { font-size: 13px; }
+.ls-scroll { overflow-x: auto; }
+.ls-card table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.ls-card th, .ls-card td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+.ls-card th { color: var(--muted); font-weight: 600; font-size: 13px; }
+.ls-try { padding: 9px 12px; border-left: 3px solid var(--teal); background: rgba(20, 184, 166, 0.08); border-radius: 0 8px 8px 0; }
+.ls-warn { padding: 9px 12px; border-left: 3px solid var(--third); background: rgba(245, 165, 36, 0.08); border-radius: 0 8px 8px 0; }
+.ls-steps { gap: 10px !important; }
+@media (max-width: 520px) {
+  .ls-card { padding: 16px 14px; }
+  .ls-card th, .ls-card td { padding: 7px 6px 7px 0; font-size: 13.5px; }
+}
