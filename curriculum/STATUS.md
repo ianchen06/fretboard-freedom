@@ -8,7 +8,7 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
 
 | Task | What | Depends on | Status | Agent / PR |
 |---|---|---|---|---|
-| E1 | Course core and the map | none | todo | |
+| E1 | Course core and the map | none | review | branch `claude/gallant-hopper-wmp7sz` |
 | E2 | Lesson player and step runners | E1 | todo | |
 | E3 | Chords: shapes, checker, diagrams | E1, H1 for real data | todo | |
 | E4 | Ear tests and the beginner band | E1 | todo | |
@@ -69,3 +69,17 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
 | H2 | Pilot with real beginners | each wave | todo |
 | H3 | Approvals | each wave's pull request into `main` | todo |
 | H4 | Sources marked "via search" | before their figures appear in the app | todo |
+
+## Notes from E1 (for the lead)
+
+- **Schema, as built** (`web/js/course.js`, `Course.validate`): the map owns `title`, `needs`, `minutes` and
+  `skills`. A lesson file may repeat them only if they match, so it can be just `{ id, steps }`. Tempos are a
+  number or `[start, gate]`, from 40 to 240 bpm. Pass marks are named: counts (`cleanInARow`, `passes`,
+  `correct` with `of`, `perMinute`), shares in (0, 1] (`score`, `inRule`, `landings`) and `cents`. Tab is
+  lickgen tokens `[[tick, token, duration], …]`, with `root` (the key's root fret on the low E string, default 5)
+  and `bars` (default 2), and must pass `lickgen.check`. `lickgen.check` enforces the minor-pentatonic rules,
+  so non-pentatonic material (F04's chromatic exercise, the open-string tunes) goes in `notes` or `scale`, not
+  `tab`. E2 should settle those two formats.
+- **Card findings:** F15's need F09 is already implied by F10, and R05's need F10 by R03. Both are harmless and
+  left as they are.
+- **Not done in E1:** `ff.course` isn't in the Daily session's Back up / Restore yet (`session-app.js` is E5's).
