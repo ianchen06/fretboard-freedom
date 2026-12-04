@@ -10,7 +10,7 @@ The browser only allows microphone access on `localhost` or `https`, so serve th
 python3 -m http.server 8765 --directory web
 ```
 
-Then open http://localhost:8765/tuner.html (Tuner), http://localhost:8765/pickups.html (Pickup height), http://localhost:8765/session.html (Daily session), http://localhost:8765 (Find any note), http://localhost:8765/scales.html (Scales), http://localhost:8765/licks.html (Call & response), http://localhost:8765/rhythm.html (Rhythm), http://localhost:8765/write.html (Song writing), http://localhost:8765/looper.html (Looper) or http://localhost:8765/tonelab.html (Tone lab) in Chrome, Edge, Firefox or Safari and click **Enable microphone**.
+Then open http://localhost:8765/tuner.html (Tuner), http://localhost:8765/pickups.html (Pickup height), http://localhost:8765/session.html (Daily session), http://localhost:8765 (Find any note), http://localhost:8765/scales.html (Scales), http://localhost:8765/licks.html (Call & response), http://localhost:8765/rhythm.html (Rhythm), http://localhost:8765/write.html (Song writing), http://localhost:8765/looper.html (Looper) http://localhost:8765/tonelab.html (Tone lab) or http://localhost:8765/lespaul.html (Les Paul tones) in Chrome, Edge, Firefox or Safari and click **Enable microphone**.
 
 ### On a phone or tablet (iPhone Safari, Android Chrome)
 
@@ -550,6 +550,21 @@ Turn a guitar's knobs, its pickup switch and an amp's knobs, hear the result, an
 
 **Not checked end to end:** playing it in a browser. The audio couldn't run in the headless browser here, so the page was loaded and its controls tried, but nothing was listened to. The Web Audio graph runs the same blocks as the model's offline `runAmp()`, which the tests check.
 
+## Les Paul tones (`lespaul.html`)
+
+A visual explainer: one A note (110 Hz) through a Les Paul, an optional pedal and a tube amp, with a scope on every stage (guitar out, after the pedal, pre-amp tube, speaker). Every knob redraws them all.
+
+- **Recipes** load the knobs and say what to look for: jazz clean, edge-of-breakup blues, woman tone, classic rock crunch, volume-knob cleanup, a clean boost into an amp at the edge, and a Tube Screamer lead.
+- **The tube's curve** shows where your note sits: a dark band for the note as picked, a light one for a soft pick. Edge of breakup is when the dark band just reaches the bend and the light one stays on the straight part.
+- **Harmonics** of the guitar's output and the speaker's, side by side, show what clipping adds.
+- Below the bench: why the neck and bridge pickups differ (the string's mode shapes under each pickup), the tone knob's response at 10, 7, 4 and 0, the volume knob with standard and ’50s wiring, edge of breakup drawn on the tube's curve, and a clean boost against a Tube Screamer (its mid hump, and what each does to the amp's output).
+
+**How it's computed** (`js/lespaul-app.js`). The note is periodic, so each stage works on one period: the linear parts (guitar circuit, pedal filters, speaker) on its first 64 harmonics, the clipping on the samples.
+
+- The guitar circuit is the Tone lab's (see above), for one pickup at a time; the Middle position isn't drawn here.
+- The amp is a single triode-like stage (asymmetric soft clip), a soft-clipping power amp and a band-pass speaker, in the block style of Pakarinen & Yeh (2009). It's a simplification, not any particular amp, so the recipe numbers are starting points.
+- **Tube Screamer: unverified.** The clipping stage amplifies above about 720 Hz, by about 12× to 118× with the Drive knob; two silicon diodes round it off, and it's added back to the dry signal. These are the TS808's values as we remember them from [ElectroSmash's analysis](https://www.electrosmash.com/tube-screamer-analysis), which this environment couldn't reach to check. The tone stage is simplified to one adjustable treble cut.
+
 ## Using a USB audio interface (BOSS KATANA:GO and others)
 
 Plug the interface in, click **Enable microphone**, then pick it in the input list on the Hearing card. A guitar signal over USB is much cleaner than a mic in the room, so note detection is more reliable and the band can't leak in through the air. Switching devices runs **Auto-set** again, so stay quiet for a second.
@@ -633,6 +648,7 @@ Tips:
 | `test/progression.test.js` | Parsing, timing, chord scales (diatonic, secondary dominants, borrowed chords), and the key on the 691 POP909 songs: `node web/test/progression.test.js` |
 | `tonelab.html`, `css/tonelab.css`, `js/tonelab-app.js` | Tone lab page, styles and UI wiring: knobs, the Web Audio graph (circuit and stack convolvers, oversampled gain stages, cabinet, limiter), the stage scopes, oscilloscope, spectrum and frequency response |
 | `js/tonelab.js` | The Tone lab's model (no DOM): plucked stiff strings and pickup positions, the guitar circuits by nodal analysis, the Yeh & Smith tone stacks, the amps' gain stages, cabinets, impulse responses |
+| `lespaul.html`, `css/lespaul.css`, `js/lespaul-app.js` | Les Paul tones: the guitar → pedal → amp bench with a scope per stage, recipes, and the explainers (pickups, tone, volume, edge of breakup, boost vs Tube Screamer) |
 | `test/tonelab.test.js` | Tone stacks against nodal analysis, the guitars' resonance and controls, impulse responses, pickup positions, amp distortion, and the strings against a real electric guitar: `node web/test/tonelab.test.js` |
 | `test/looper.test.js` | Loop engine (sample-exact playback, latency, seam, overdub, undo/redo, feedback, reverse, ½×, ×2), quantizing, grooves, key finding on synthetic and real guitar, WAV: `node web/test/looper.test.js` |
 | `write.html`, `css/write.css`, `js/write-app.js` | Song writing page, styles and UI wiring |

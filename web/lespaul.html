@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Les Paul tones · Fretboard Freedom</title>
+  <meta name="description" content="A Les Paul, a pedal and a tube amp with a scope on every stage: the pickups, tone and volume knobs, edge of breakup, clean boost vs Tube Screamer, and recipes to load.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23E5484D'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/lespaul.css?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Fretboard Freedom</span>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <nav class="pages" aria-label="Practices">
+        <a href="tuner.html">Tuner</a>
+        <a href="pickups.html">Pickup height</a>
+        <a href="session.html">Daily session</a>
+        <a href="index.html">Find any note</a>
+        <a href="scales.html">Scales</a>
+        <a href="licks.html">Call &amp; response</a>
+        <a href="rhythm.html">Rhythm</a>
+        <a href="write.html">Song writing 寫歌</a>
+        <a href="looper.html">Looper</a>
+        <a href="tonelab.html">Tone lab</a>
+        <a href="lespaul.html" aria-current="page">Les Paul tones</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="lt-page">
+<section class="band"><div class="in">
+  <h1>Les Paul tones, seen</h1>
+  <p class="lede">One A note (110 Hz) through a Les Paul, an optional pedal and a tube amp, with a scope on every stage. Pick a recipe, then move the knobs and watch the waves change shape.</p>
+
+  <div class="bench">
+    <div class="ctl" id="ctl">
+      <div class="grp"><h3>Recipes</h3><div class="lt-seg" id="recipes"></div></div>
+      <div class="note" id="look"></div>
+      <div class="grp"><h3>Les Paul</h3>
+        <div class="lt-seg" id="pu"><button data-v="neck">Rhythm (neck)</button><button data-v="bridge">Treble (bridge)</button></div>
+        <label class="sl">Volume<input type="range" id="vol" min="0" max="10" step="0.5"><output></output></label>
+        <label class="sl">Tone<input type="range" id="tone" min="0" max="10" step="0.5"><output></output></label>
+        <label class="chk"><input type="checkbox" id="fifties"> ’50s wiring</label>
+        <label class="sl">Pick<input type="range" id="str" min="0.1" max="1" step="0.05"><output></output></label>
+      </div>
+      <div class="grp"><h3>Pedal</h3>
+        <div class="lt-seg" id="ped"><button data-v="none">None</button><button data-v="boost">Clean boost</button><button data-v="ts">Tube Screamer</button></div>
+        <label class="sl" id="rowDrive">Drive<input type="range" id="drive" min="0" max="10" step="0.5"><output></output></label>
+        <label class="sl" id="rowPtone">Tone<input type="range" id="ptone" min="0" max="10" step="0.5"><output></output></label>
+        <label class="sl" id="rowLevel">Level<input type="range" id="level" min="0" max="10" step="0.5"><output></output></label>
+      </div>
+      <div class="grp"><h3>Amp</h3>
+        <label class="sl">Gain<input type="range" id="gain" min="0" max="10" step="0.5"><output></output></label>
+        <label class="sl">Master<input type="range" id="master" min="0" max="10" step="0.5"><output></output></label>
+      </div>
+    </div>
+
+    <div>
+      <div class="scopes">
+        <div class="st"><div class="hd"><b style="color:var(--lt-gtr)">1 · Guitar out</b><small id="v0"></small></div><div class="fig" id="s0"></div></div>
+        <div class="st"><div class="hd"><b style="color:var(--lt-ped)">2 · After the pedal</b><small id="v1"></small></div><div class="fig" id="s1"></div></div>
+        <div class="st"><div class="hd"><b style="color:var(--lt-pre)">3 · Pre-amp tube</b><small id="v2"></small></div><div class="fig" id="s2"></div></div>
+        <div class="st"><div class="hd"><b style="color:var(--lt-spk)">4 · Speaker</b><small id="v3"></small></div><div class="fig" id="s3"></div></div>
+      </div>
+      <div class="ana">
+        <div><h3>Where the note sits on the tube's curve</h3><div class="fig tall" id="tc"></div>
+          <p class="cap">Input to the tube (across) against its output (up). Straight part: clean. Bend: distortion. The dark band is your note as picked; the light band is the same note picked softly.</p></div>
+        <div><h3>Harmonics: guitar out vs speaker</h3><div class="fig tall" id="hm"></div>
+          <p class="cap">Each bar is one harmonic of the A (1 = 110 Hz, 2 = 220 Hz…), in dB below the loudest. Clipping grows new harmonics: compare the two colours.</p></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--lt-panel)"><div class="in">
+  <div class="sec">
+    <div><h2>Neck vs bridge: where the pickup listens</h2>
+      <p>A plucked string vibrates in many shapes at once: the whole string (harmonic 1), halves (2), thirds (3) and so on. A pickup hears each shape only as much as the string moves under it.</p>
+      <p>The <b>neck pickup</b> sits about a quarter of the way along the string, where the low shapes swing widely, so you get a strong fundamental and a round sound. It sits almost on a still point of harmonic 4, so that one nearly vanishes. The <b>bridge pickup</b> sits close to the end, where the low shapes barely move but the high ones still do. Its sound is thinner, brighter and more biting.</p>
+      <p class="small">Pickup positions are estimates for a 24.75″ scale; each humbucker's two coils are averaged.</p></div>
+    <div><div class="fig" id="strfig" style="min-height:190px"></div>
+      <div class="fig" id="pubars" style="min-height:190px;margin-top:10px"></div>
+      <div class="lg"><span><i style="background:var(--lt-gtr)"></i>Neck pickup</span><span><i style="background:var(--lt-pre)"></i>Bridge pickup</span></div></div>
+  </div>
+  <div class="sec">
+    <div><h2>The tone knob is a treble filter</h2>
+      <p>The pickup's coil and the cable's capacitance make a resonant peak around 3 kHz: that's the "sparkle". The tone knob puts a 22 nF capacitor across the pickup through a pot. Turning it down lets more treble drain to ground, so the peak flattens and moves down.</p>
+      <p>From 10 to about 7 the change is subtle. Below 5 it drops quickly, and at 0 the peak sits under 1 kHz: the vocal, wah-like <b>woman tone</b>. In the waves, the small fast wiggles (the high harmonics) melt away first.</p></div>
+    <div><div class="fig" id="tonefr" style="min-height:220px"></div>
+      <div class="lg" id="tonelg"></div>
+      <div class="duo" style="margin-top:10px"><div><div class="fig" id="tw10"></div><p class="cap">Tone 10</p></div><div><div class="fig" id="tw0"></div><p class="cap">Tone 0</p></div></div></div>
+  </div>
+  <div class="sec">
+    <div><h2>The volume knob: level, and a little treble</h2>
+      <p>Turning the volume down makes the note smaller, which matters more than it sounds: <b>a smaller note sits lower on the tube's curve</b>, so a dirty amp cleans up.</p>
+      <p>On standard wiring, the pot's resistance also separates the pickup from the cable, and the 3 kHz peak goes soft, so the sound gets slightly duller. <b>’50s wiring</b> takes the tone control from the pot's wiper instead, and keeps more of the peak as you turn down.</p></div>
+    <div><div class="fig" id="volfr" style="min-height:220px"></div>
+      <div class="lg"><span><i style="background:var(--lt-ink)"></i>Volume 10</span><span><i style="background:var(--lt-spk)"></i>Volume 6, standard</span><span><i style="background:var(--lt-gtr)"></i>Volume 6, ’50s</span></div></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <div class="sec">
+    <div><h2>What “edge of breakup” is</h2>
+      <p>A tube amplifies in a straight line until the signal gets too big. Then the top of the wave is squashed. On a tube the two sides squash differently: the positive side bends softly (the grid starts to conduct), the negative side later and harder (the tube cuts off). Squashed tops are what distortion looks like.</p>
+      <p><b>Edge of breakup</b> is the amp set so your notes reach just to the start of the bend. Pick softly and you stay on the straight part: clean. Dig in and the peaks go round the bend: grit. Roll the guitar's volume to 6 and you're back on the straight part. The amp follows your hands.</p>
+      <p>Uneven squashing (top and bottom differently) adds <b>even harmonics</b> (2, 4, 6), which sound warm and octave-like. That's part of why tube crunch sounds sweet.</p></div>
+    <div><div class="fig tall" id="edgetc"></div>
+      <div class="lg"><span><i style="background:var(--lt-gtr)"></i>Clean: soft pick</span><span><i style="background:var(--lt-pre)"></i>Edge: hard pick</span><span><i style="background:var(--lt-spk)"></i>Crunch: gain up</span></div>
+      <div class="trio" style="margin-top:10px"><div><div class="fig" id="e0"></div><p class="cap">Clean: same shape out as in</p></div><div><div class="fig" id="e1"></div><p class="cap">Edge: the top just flattens</p></div><div><div class="fig" id="e2"></div><p class="cap">Crunch: both sides squashed</p></div></div></div>
+  </div>
+  <div class="sec">
+    <div><h2>Clean boost vs Tube Screamer</h2>
+      <p>A <b>clean boost</b> makes the whole signal bigger, bass and all, so the amp clips harder. The amp does the distortion; the boost just pushes it.</p>
+      <p>A <b>Tube Screamer</b> works differently. Its clipping stage only amplifies above about 720 Hz, so the bass passes through at normal size and never gets pushed into the bend. Two diodes round off what is amplified, and that is added back to the clean signal. A treble cut after it shapes the top. The result is the famous <b>mid hump</b>: the curve on the right.</p>
+      <p>With Drive low and Level high into an amp at the edge, the amp's lows stay tight and clear while the mids sing. This is why it suits a Les Paul's thick neck pickup: the bass doesn't turn to mud.</p>
+      <p class="small">Tube Screamer values are the TS808 circuit's as we remember them from ElectroSmash's analysis (720 Hz clipping-stage corner, gain about 12× to 118×), not yet checked against it. Simplified: the tone stage here is one adjustable treble cut.</p></div>
+    <div><div class="fig" id="pedfr" style="min-height:220px"></div>
+      <div class="lg"><span><i style="background:var(--lt-mut)"></i>Clean boost, Level 6</span><span><i style="background:var(--lt-ped)"></i>Tube Screamer, small signal, Drive 2</span><span><i style="background:var(--lt-ped);opacity:.5"></i>Drive 8</span></div>
+      <div class="trio" style="margin-top:10px"><div><div class="fig" id="p0"></div><p class="cap">Amp alone</p></div><div><div class="fig" id="p1"></div><p class="cap">+ clean boost: everything squashed</p></div><div><div class="fig" id="p2"></div><p class="cap">+ Tube Screamer: low swing kept, mids clipped</p></div></div>
+      <p class="cap">Speaker output, neck pickup, amp Gain 6. The slow swing in each wave is the low fundamental. With the boost it's chopped flat; with the Tube Screamer it keeps its shape, and the fast wiggles riding on it are the clipped mids.</p></div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--lt-panel)"><div class="in">
+  <h2>Recipes</h2>
+  <p>Load any of these into the bench at the top. The amp here is one generic tube stage, so treat the numbers as starting points: on a real amp, find edge of breakup by ear.</p>
+  <div class="tbl"><table><thead><tr><th>Sound</th><th>Les Paul</th><th>Pedal</th><th>Amp</th><th>What to look for</th><th></th></tr></thead><tbody id="rtab"></tbody></table></div>
+  <p class="small" style="margin-top:14px">The guitar's circuit (pickup coil, pots, 22 nF tone caps, cable, amp input) is the same one the <a href="tonelab.html" style="color:inherit">Tone lab</a> solves. The pre-amp is one triode-like stage, the power amp a soft clip, the speaker a band-pass. Pickup figures are Seymour Duncan '59s, quoted by retailers.</p>
+</div></section>
+  </main>
+
+  <script src="js/lespaul-app.js?v=1"></script>
+</body>
+</html>
