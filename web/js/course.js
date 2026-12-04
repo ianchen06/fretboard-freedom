@@ -85,9 +85,9 @@
   const EAR_TESTS = ['higherLower', 'rhythmRecall', 'majorMinor', 'majorSeven', 'straightSwung', 'form'];
   const TUNINGS = ['standard', 'dropD'];
   // Pass marks a step may name: counts (whole numbers ≥ 1) and shares (0–1].
-  const PASS_COUNTS = ['cleanInARow', 'passes', 'correct', 'of', 'perMinute'];
-  const PASS_SHARES = ['score', 'landings', 'inRule'];
-  const PASS_OTHER = ['cents']; // a ± tolerance in cents, > 0
+  const PASS_COUNTS = ['cleanInARow', 'passes', 'correct', 'of', 'perMinute', 'distinct'];
+  const PASS_SHARES = ['score', 'landings', 'inRule', 'space'];
+  const PASS_OTHER = ['cents', 'db']; // a ± tolerance in cents, a level difference in dB: > 0
   const BPM_MIN = 40;
   const BPM_MAX = 240;
   const WORDS_MAX = 100; // style guide: an explain step is up to about 100 words (a warning, not an error)
