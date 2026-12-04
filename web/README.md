@@ -577,6 +577,81 @@ A reading page of tone lessons, each linking to the page in the app that shows i
 6. Why turning the guitar down at the edge of breakup costs less loudness than it takes off: the amp compresses. The table (−12 dB in gives −11.5 dB out clean, −9.5 dB at the edge, −0.4 dB saturated) is measured on the Tone lab's models, and `test/tonelab.test.js` checks it.
 7. Changing the dirt without changing the level: set the amp at the rhythm setting, gain vs master, ’50s wiring or a treble bleed, a level control in the effects loop.
 
+## Beginner course (`course.html`)
+
+A course from never having held a guitar to blues (track B) or rock (track R): 41 lessons in four groups,
+Foundations (F01–F15), shared lead technique (T01–T02) and the two tracks. The plan is in
+[`curriculum/`](../curriculum/README.md): every lesson's card is in `CURRICULUM.md`, and the engine work
+and how it's split are in `BUILD-PLAN.md`. This is engine package **E1**, the course core and the map. The lesson
+player (`lesson.html`, E2) and the lessons themselves aren't built yet, so every lesson on the map shows
+**Being written** or **Locked**.
+
+- **The map** lists each lesson with its minutes and its state. A lesson is **open** when every lesson it needs
+  is passed, **locked** until then (the tile says what it still needs), and **passed** once each of its gate
+  steps has passed. The gates can pass in one sitting or over several. **Continue** opens the lesson you were in,
+  or else the first open lesson: Foundations first, then the shared lessons and the track you chose, then the
+  other track. Choosing a track only sets that order. You can take both.
+- **A passed lesson stays passed.** A worse retry doesn't lock what it opened. A gate you rated yourself (no
+  microphone) marks the lesson *self-rated* on the map.
+- **Progress** is kept in this browser under `ff.course`: per lesson, when it was started and passed, and per step
+  whether it has passed, the best score, the number of tries and the tempo. A malformed or edited value is
+  cleaned when it's read, so a bad backup can't break the map.
+
+### How it works (`js/course.js`, `js/course-map.js`)
+
+- `course-map.js` lists every lesson's id, title, needs, minutes and skills. `test/course.test.js` reads the
+  cards in `curriculum/CURRICULUM.md` and fails if any of them differs, so the cards stay the source of truth.
+- Each lesson is a file, `js/lessons/<id>.js`, that calls `Course.lesson({...})`. Until it's written, it's a
+  stub: `{ id, status: 'planned' }`. The validator checks:
+  - known step types and the fields each one needs;
+  - tempos, a number or `[start, gate]` between 40 and 240 bpm, with the start no higher than the gate;
+  - named grading windows, and pass marks by name;
+  - at least one gate, and only on graded steps;
+  - rhythm patterns that exist in `rhythm.js`;
+  - tab through `lickgen.check`, and chord names through a hook that E3's `chordshapes.js` fills in.
+
+  It warns, without failing, about an explain step over about 100 words and a lesson that doesn't end with
+  music.
+- The prerequisite graph is checked for unknown needs, cycles (Kahn's topological sort) and a single first
+  lesson, F01, from which every lesson is reachable. It also points out a need that another need already
+  implies. On the current cards there are two, F15 → F09 (through F10) and R05 → F10 (through R03): both harmless.
+- **Grading windows** are defined once, in `Course.WINDOWS`, from CURRICULUM.md's pass marks:
+
+  | Window | Hits | Average offset | Spread | Extras | Source |
+  |---|---|---|---|---|---|
+  | `beginner` | ≥ 90% | ±35 ms | ≤ 35 ms | ≤ 1 | our starting value, to tune with real beginners |
+  | `steady` | ≥ 95% | ±30 ms | ≤ 30 ms | ≤ 1 | our starting value |
+  | `clean` | ≥ 95% | ±20 ms | ≤ 20 ms | ≤ 1 | `Rhythm.CLEAN`, the Rhythm page's clean pass |
+
+  As on the Rhythm page, a run of fewer than 12 hits allows no extra stroke. Foundations use `beginner` and
+  the tracks `steady`. A clean pass of notes (≥ 90% within ±60 ms) is the Daily session's, and a piece passes
+  at 90% of its graded events.
+- For the Daily session's course review (E5), `Progress.skills()` lists the skills of passed lessons only.
+
+### Sources
+
+- **When a lesson opens.** This follows Knowledge Space Theory's *outer fringe*: the items a learner doesn't
+  know yet that can be added to what they know and still give a feasible state, that is, what they're ready
+  to learn next. The theory is Doignon & Falmagne, "Spaces for the assessment of knowledge", *International
+  Journal of Man-Machine Studies* 23 (1985), and Falmagne & Doignon, *Learning Spaces* (Springer, 2011). We
+  read the fringe as the R package [kst](https://cran.r-project.org/package=kst) implements it (version 0.5-6,
+  `R/kfringe.R` and `R/kneighbourhood.R`, read): the union of the differences between a state and the states
+  one item away. When prerequisites are a relation between lessons, the feasible states are the sets of lessons
+  that include everything they need. A lesson is then in the fringe exactly when all its needs are passed.
+  The "ready to learn" reading comes from Falmagne & Doignon's chapter "Knowledge Spaces and Learning Spaces"
+  ([arXiv:1511.06757](https://arxiv.org/abs/1511.06757)), *via search*: arxiv.org couldn't be reached from the
+  session that wrote this, so the chapter wasn't read.
+- **Gating on a score.** Open edX gates a subsection on a prerequisite "milestone" that is fulfilled once the
+  prerequisite's grade reaches a minimum score (and its completion a minimum percentage). We read this in
+  [`openedx/core/lib/gating/api.py`](https://github.com/openedx/edx-platform/blob/master/openedx/core/lib/gating/api.py)
+  (`update_milestone`, `compute_is_prereq_met`) and `lms/djangoapps/gating/api.py`. Our gates work the same
+  way, with one difference that is our choice. edX removes a fulfilled milestone when a later grade falls below
+  the minimum, but here a passed lesson stays passed. Retaking a lesson is practice, and forgetting is for the
+  spaced review to catch (`curriculum/README.md`, the learning research).
+- **Cycles and order.** A. B. Kahn, "Topological sorting of large networks", *Communications of the ACM*
+  5(11), 1962.
+- **Pass marks.** `curriculum/CURRICULUM.md`, Pass marks, and the app's own `Rhythm.CLEAN` and sequence grading.
+
 ## Using a USB audio interface (BOSS KATANA:GO and others)
 
 Plug the interface in, click **Enable microphone**, then pick it in the input list on the Hearing card. A guitar signal over USB is much cleaner than a mic in the room, so note detection is more reliable and the band can't leak in through the air. Switching devices runs **Auto-set** again, so stay quiet for a second.
@@ -613,6 +688,11 @@ Tips:
 
 | File | What it does |
 |---|---|
+| `course.html`, `css/course.css`, `js/course-app.js` | Beginner course map: progress, Continue, the track choice, every lesson locked, open or passed |
+| `js/course.js` | The course core (no DOM): lesson registry, schema validation, the prerequisite graph, unlocking, Continue, progress in `ff.course`, the grading windows, the skills of passed lessons |
+| `js/course-map.js` | Every lesson's id, title, needs, minutes and skills, as on the cards in `curriculum/CURRICULUM.md` |
+| `js/lessons/*.js` | One file per lesson (all stubs for now: `status: 'planned'`) |
+| `test/course.test.js` | The map against the cards, the graph, every lesson file against the schema, the validator, unlocking and progress, the windows, the Course link on every page: `node web/test/course.test.js` |
 | `pickups.html`, `css/pickups.css`, `js/pickups-app.js` | Pickup height page, styles and UI wiring: the figures, the measurements, the diagrams, the level check |
 | `js/pickups.js` | Gibson's and StewMac's pickup heights, units, what to turn and how far, the level check (no DOM) |
 | `test/pickups.test.js` | The pickup figures, units, the screw and shim advice, the level check: `node web/test/pickups.test.js` |

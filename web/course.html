@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course · Fretboard Freedom</title>
+  <meta name="description" content="A beginner guitar course, from never having held a guitar to blues or rock: hear it, see it, play it, and the microphone checks what you played.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23E5484D'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/course.css?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Fretboard Freedom</span>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <nav class="pages" aria-label="Practices">
+        <a href="course.html" aria-current="page">Course</a>
+        <a href="tuner.html">Tuner</a>
+        <a href="pickups.html">Pickup height</a>
+        <a href="session.html">Daily session</a>
+        <a href="index.html">Find any note</a>
+        <a href="scales.html">Scales</a>
+        <a href="licks.html">Call &amp; response</a>
+        <a href="rhythm.html">Rhythm</a>
+        <a href="write.html">Song writing 寫歌</a>
+        <a href="looper.html">Looper</a>
+        <a href="tonelab.html">Tone lab</a>
+        <a href="lespaul.html">Les Paul tones</a>
+        <a href="lessons.html">Tone lessons</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap cm">
+    <header class="cm-head">
+      <h1>Beginner course</h1>
+      <p class="cm-lede">From never having held a guitar to playing the blues or rock, rhythm and lead. In every lesson you hear it first, see it on the neck and in tab, then play it, and the microphone checks what you played. Each lesson ends with a short piece played with the band.</p>
+      <div class="card cm-status">
+        <div class="cm-progress">
+          <div class="cm-count" id="cmCount">0 of 41 lessons passed</div>
+          <div class="cm-bar" aria-hidden="true"><span id="cmBar"></span></div>
+          <div class="cm-left" id="cmLeft"></div>
+        </div>
+        <div class="cm-continue">
+          <a class="btn btn-start" id="cmContinue" href="#" hidden>Continue</a>
+          <p class="cm-note" id="cmNote"></p>
+        </div>
+      </div>
+      <fieldset class="cm-track">
+        <legend>After Foundations, your track</legend>
+        <label><input type="radio" name="cmTrack" value="B"> Blues</label>
+        <label><input type="radio" name="cmTrack" value="R"> Rock</label>
+        <label><input type="radio" name="cmTrack" value=""> Decide later</label>
+        <span class="cm-fine">You can take both. This only sets which one Continue goes to first.</span>
+      </fieldset>
+    </header>
+
+    <div id="cmTracks" class="cm-tracks"></div>
+
+    <footer class="cm-foot">
+      <p class="cm-fine">Progress is kept in this browser. A lesson whose gate you rated yourself (no microphone) is marked “self-rated”.</p>
+      <button class="btn btn-ghost" id="cmReset" type="button">Reset course progress</button>
+    </footer>
+  </main>
+
+  <script src="js/rhythm.js?v=3"></script>
+  <script src="js/course-map.js?v=1"></script>
+  <script src="js/course.js?v=1"></script>
+  <script src="js/course-app.js?v=1"></script>
+</body>
+</html>
