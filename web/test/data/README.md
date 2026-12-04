@@ -23,3 +23,26 @@ by Nicholaus Brosowsky (packaged on npm as `tonejs-instrument-guitar-acoustic-mp
 public-domain sources and edited there (trimmed, faded in and out, level-matched). Licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changes here: cut to 2.4 s, mixed to
 mono, resampled to 12 kHz, lowered by 1 dB, converted to 16-bit PCM.
+
+## `notes/`: real notes for the chord-checker tests
+
+71 single notes from the same three guitars, used by `test/chordcheck.test.js` (through
+`test/lib/strums.js`) to build strummed chords out of real notes:
+
+| Guitar | Notes |
+|---|---|
+| steel-string acoustic (`acoustic-*.s16`) | every semitone from D2 to G♯4, and A4 to D5 (37 notes): every note the course's chords use, with no resampling |
+| electric (`electric-*.s16`) | E2, F♯2, A2, C3, D♯3, F♯3, A3, C4, D♯4, F♯4, A4, C5 (one every 3 semitones) |
+| nylon-string classical (`nylon-*.s16`) | D2, E2, F♯2, G♯2, A2, B2, C♯3, D3, E3, F♯3, G3, A3, B3, C♯4, D♯4, E4, F♯4, G♯4, A4, B4, C♯5, D5 (22 notes) |
+
+The file name is the note, with `s` for a sharp (`Fs3` is F♯3). A chord note the electric or nylon set
+doesn't have is the nearest one resampled, at most 1.5 semitones. These are a stand-in for real strums:
+each note was recorded alone, so a mix has no sympathetic strings, no buzz and no fret noise, and a note
+sounds like whichever string it was recorded on. The owner's own strums (curriculum/BUILD-PLAN.md, H1)
+will replace them as the measure.
+
+Format: as above, but the first 1.0 s of each note. Source and licence: as above (the npm packages
+`tonejs-instrument-guitar-acoustic-mp3` 1.1.2, `tonejs-instrument-guitar-electric-mp3` 1.1.1 and
+`tonejs-instrument-guitar-nylon-mp3` 1.1.1, from tonejs-instruments by Nicholaus Brosowsky, CC BY 3.0).
+Changes here: cut to 1.0 s, mixed to mono, resampled to 12 kHz, lowered by 1 dB, converted to 16-bit PCM
+(`ffmpeg -t 1.0 -ac 1 -ar 12000 -af volume=-1dB -f s16le`).

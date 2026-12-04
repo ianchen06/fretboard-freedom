@@ -142,3 +142,19 @@
 .ls-piece-head b { font-size: 17px; color: var(--pearl); }
 .ls-piece-head span { color: var(--muted); font-size: 13px; }
 .ls-cr-state { font-size: 18px; color: var(--pearl); min-height: 24px; }
+
+/* Chord and changes steps (js/steps/chord.js, changes.js; the boxes are js/chordbox.js) */
+.ls-chordbox svg.chordbox { width: 130px; height: auto; }
+.ls-chordstep { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.ls-chordbox-big svg.chordbox { width: 170px; }
+.ls-chord-side { flex: 1; min-width: 180px; }
+.ls-chord-read { margin-top: 10px; color: var(--muted); font-size: 14px; }
+.ls-chord-self { display: flex; gap: 8px; margin-top: 10px; }
+.ls-chord-self[hidden] { display: none; }
+.ls-changes-boxes { display: flex; align-items: center; gap: 14px; }
+.ls-changes-boxes .ls-chordbox { opacity: 0.55; transition: opacity 0.15s; }
+.ls-changes-boxes .ls-chordbox.now { opacity: 1; }
+.ls-changes-arrow { font-size: 28px; color: var(--muted); }
+.ls-changes-count { margin-top: 10px; font-size: 15px; color: var(--muted); }
+.ls-changes-count b { font-size: 34px; color: var(--pearl); }
+.ls-changes-clock { font: 600 16px var(--mono); color: var(--muted); }

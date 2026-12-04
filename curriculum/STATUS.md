@@ -10,7 +10,7 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
 |---|---|---|---|---|
 | E1 | Course core and the map | none | merged | PR #21 |
 | E2 | Lesson player and step runners | E1 | review | branch `claude/gallant-hopper-wmp7sz` |
-| E3 | Chords: shapes, checker, diagrams | E1, H1 for real data | todo | |
+| E3 | Chords: shapes, checker, diagrams | E1, H1 for real data | review | branch `claude/relaxed-hamilton-xfr0c4` |
 | E4 | Ear tests and the beginner band | E1 | todo | |
 | E5 | The course in the Daily session | E1, E2 | todo | |
 | E6 | End-to-end harness | E1 (E2 to run lessons) | todo | |
@@ -108,3 +108,29 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
   tests: `tunerengine`, `realguitar`, `tuneguide`); vibrato, legato, palm mute and stops reuse `technique.js`'s
   graders, which `technique.test.js` already tests on audio.
 
+
+## Notes from E3 (for the lead)
+
+- **The checker before H1.** On mixes of real recorded notes (three guitars; `web/test/data/notes`) the
+  per-string accuracy is 95–96%, every right strum is judged clean, and 96–97% of mistakes on strings that can be
+  heard on their own are caught, with under 1% false alarms (web/README.md, *Chords in the course*). Those mixes
+  aren't real strums. **H1 is still needed before chord lessons ship**, and the 95% rule should be applied to it.
+  The "chord heard + self-check" fallback is built: `ChordCheck.GRADE = 'heard'`, or `grade: 'heard'` on a step.
+- **What the checker can't hear:** a string whose every partial is a lower string's (an octave or a 12th above):
+  the high e in Am, the D, G, B and high e in Em; a third of the course's strings. A mistake there isn't caught
+  (about 80% of all mistakes are caught, counting these). The step shows "?" on those strings and asks the learner
+  to listen. Cards that promise "the app shows each string" (F06) should say so; R06's "shows exactly which strings
+  the barre misses" holds for the strings heard on their own.
+- **Schema additions** (the validator doesn't check these yet): on `chord`, `shape` (ChordShapes.get options:
+  `form` 'E' | 'A' and `fret` for barres; `string` 6 | 5, `notes` 2 | 3 and `tuning` 'dropD' for power chords),
+  `pick: true` (B03: strum, then pick each string), `grade`; on `changes`, `shapes` (two option objects),
+  `seconds` (default 60), `grade`. Double stops are chord names: `ds-Be-5` (strings, then fret), `ds-GB-7-8`.
+- **Power chord names:** `A5` alone is the 5th fret of the low E and `D5` the 5th fret of the A string, as F11
+  and F13 ask; `E5` is open. The open A5 is `{ chord: 'A5', shape: { string: 5 } }`.
+- **Files outside the package's list** (small, to wire it in): `web/lesson.html` (script tags),
+  `web/css/lesson.css` (the steps' styles), `web/js/lessons/_demo.js` (a chord box, two chord steps and a
+  changes step), `web/test/course.test.js` (the chord hook for the validator), `web/test/data/README.md`.
+- **Not done in E3:** the clean-or-buzzing judgement for one note (F04): no buzzing recordings yet (H1). The
+  chord steps aren't run in Chromium with a fake microphone (that's E6's harness); their audio path (the onset
+  detector, the engine's strum buffer, the windows, the checker, the changes counter) is tested in Node.
+  `web/test/lib/render.js` (E2) still strums its own built-in voicings; it could read `ChordShapes` instead.

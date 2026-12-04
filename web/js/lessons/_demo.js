@@ -37,6 +37,11 @@
       { type: 'callresponse', title: 'Answer the band', key: 'A', level: 1, progression: 'vamp', bpm: 80, pass: { passes: 2 } },
       { type: 'improv', title: 'Question and answer', rule: 'qa', scale: { id: 'minPent', key: 'A', box: 1 }, bars: 8, bpm: 80, pass: { inRule: 0.8, space: 0.75 } },
       { type: 'dynamics', title: 'Soft, then hard', pass: { correct: 4, of: 4, db: 6 } },
+      { type: 'explain', title: 'Reading a chord box', figure: { chordbox: 'Am' },
+        text: 'Strings run up and down, the low E on the left; frets run across. **○** means play the string open, **×** means don’t play it, and the numbers are your fingers.' },
+      { type: 'chord', title: 'A minor', chord: 'Am', pass: { cleanInARow: 3 }, cue: 'Strum from the A string and listen: every string should ring.' },
+      { type: 'chord', title: 'A5, three notes', chord: 'A5', shape: { string: 6, notes: 3 }, pass: { cleanInARow: 2 } },
+      { type: 'changes', title: 'Am and E', chords: ['Am', 'E'], pass: { perMinute: 30 } },
       { type: 'piece', piece: drift, bpm: [60, 70], window: 'beginner', gate: true },
     ],
   });
