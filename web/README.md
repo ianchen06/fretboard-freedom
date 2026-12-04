@@ -582,9 +582,9 @@ A reading page of tone lessons, each linking to the page in the app that shows i
 A course from never having held a guitar to blues (track B) or rock (track R): 41 lessons in four groups,
 Foundations (F01–F15), shared lead technique (T01–T02) and the two tracks. The plan is in
 [`curriculum/`](../curriculum/README.md): every lesson's card is in `CURRICULUM.md`, and the engine work
-and how it's split are in `BUILD-PLAN.md`. This is engine package **E1**, the course core and the map. The lesson
-player (`lesson.html`, E2) and the lessons themselves aren't built yet, so every lesson on the map shows
-**Being written** or **Locked**.
+and how it's split are in `BUILD-PLAN.md`. Engine package **E1** is the course core and the map; **E2** is the
+lesson player (`lesson.html`, below). The lessons themselves aren't written yet, so every lesson on the map
+shows **Being written** or **Locked**. `lesson.html?id=_demo` opens a demo lesson that uses every step type.
 
 - **The map** lists each lesson with its minutes and its state. A lesson is **open** when every lesson it needs
   is passed, **locked** until then (the tile says what it still needs), and **passed** once each of its gate
@@ -652,6 +652,97 @@ player (`lesson.html`, E2) and the lessons themselves aren't built yet, so every
   5(11), 1962.
 - **Pass marks.** `curriculum/CURRICULUM.md`, Pass marks, and the app's own `Rhythm.CLEAN` and sequence grading.
 
+## Lesson player (`lesson.html`)
+
+`lesson.html?id=F06` loads `js/lessons/F06.js` and runs it a step at a time: the step list on the left (✓ passed,
+◆ a gate), the step in the middle, the Hearing card on the right. Engine package **E2**; the lesson format is
+in `curriculum/BUILD-PLAN.md`. `lesson.html?id=_demo` (`js/lessons/_demo.js`, not on the map) uses every step type.
+
+- **Step types** (one runner each in `js/steps/`):
+
+  | Step | What you do | Graded by |
+  |---|---|---|
+  | `explain` | read one idea, with a figure: the neck, a chord box, the notes as tab | – |
+  | `listen` | hear the part with the band; the tab and the neck follow along | – |
+  | `quiz` | tap the answer (written items, or generated: string names, reading tab) | answers against `pass.correct` of `pass.of` |
+  | `tune` | tune the six strings (or drop D), low to high | the Tuner's engine and guide: each string held within `pass.cents` (default ±3¢) |
+  | `note` | play a named string, fret or note, or any open string | the note tracker |
+  | `sequence` | play tab, notes or a scale box in time with the click | notes matched to the written ones (below), the tempo ladder |
+  | `strum` | a rhythm pattern on muted strings or chords | `rhythm.js`'s grader on the onset detector, with the step's window |
+  | `technique` | bends and slides in time; vibrato, legato, palm mute, stops | bends and slides as a sequence (a bend must reach its pitch, ±`pass.cents`, default 20¢); the others with `technique.js`'s graders |
+  | `callresponse` | play back the band's two-bar licks | the Licks page's grader |
+  | `improv` | a chorus over the band under one rule | the Daily session's improvising grader, plus the space metric |
+  | `piece` | an original piece with the band, start to finish | strums or notes as above, passed at 90% at the gate tempo |
+  | `dynamics` | play soft, then hard | each attack's level: the hard ones ≥ `pass.db` (default 6 dB) louder |
+
+  `chord`, `changes` and `ear` come with E3 and E4; until then the player says so and offers the self-rating.
+- **Notes are graded by position.** Each written note is matched to a played note of the same pitch near its
+  own time, within ±150 ms (narrower when the next note of that pitch is closer), as a maximum bipartite
+  matching: no note counts twice, and an early note can't take its neighbour's match. A pass is clean with
+  ≥ 90% of the notes, ≥ 90% of them within ±60 ms and the average within ±60 ms. Hammer-ons, pull-offs and
+  a slide's end note only have to sound in their window; a bend's held top is measured in cents.
+  Swung 8ths (`swing: true`) are written straight and expected on the swung grid, the "&" at 2/3 of the beat.
+- **The pitch comes from the tracker's frames, the time from the onset detector.** The tracker's own note
+  time can land on the previous attack when two notes on one string follow fast (up to about half a second
+  late on a swung riff in our tests), and lessons grade every note's time.
+- **The tempo ladder.** A step with `bpm: [start, gate]` starts at the start tempo (or where you last got
+  to); two clean passes in a row move it up about 4% (as on the Rhythm page), two rough ones move it down,
+  never outside the range. The step passes on its pass mark at the gate tempo (default: clean twice in a row).
+- **The error loop.** After a pass with mistakes, if they cluster (a half bar, or else a bar, holding at
+  least half of them), that spot loops on its own 10% slower until it's clean twice, then the whole thing
+  plays again. Mistakes all over are left to the ladder, which slows the whole thing down.
+- **Feedback fades.** While the lesson's skills are new (mastery under 0.8 in the learner model,
+  `ff.learner`), every note gets a mark as you play; once they're solid, only a summary after each pass.
+  **Show marks** / **Summary only** switches it by hand, and is remembered.
+- **No microphone?** Graded steps offer a self-rating: *Clean*, *Almost*, *Not yet*. A gate rated *Clean*
+  passes, and the map marks the lesson *self-rated*.
+- **Left-handed** mirrors the neck and the chord boxes. **Play the part along with me** plays the part
+  while you play it. **Stand mode** (F) works as on the practice pages.
+- **The band.** Until E4 adds the beginner grooves to `band.js`, a step's backing is a plain one built from
+  the band's own drums and bass and the pad: kick on 1 and 3, snare on 2 and 4, hi-hat 8ths (swung when the
+  step swings), the bass root on 1 and 3, the chord held on the pad, or a drone for an improv with no chords.
+- Progress is recorded per step in `ff.course` (passed, best score, tries, tempo) through `Course.Progress`.
+
+### How it's tested
+
+`test/steps.test.js` plays each graded step of the demo lesson right and wrong, as audio, through the app's
+own detectors (`NoteTracker`, `OnsetDetector`) and the graders the runners use, fed as the browser feeds them
+(`test/lib/render.js` renders a step's expected performance). The right performance must pass; a wrong note, a
+missing one, notes late, a riff played straight instead of swung, a strum late or ragged, a short bend, a
+slide to the wrong fret, a different lick, a solo with no space or out of the scale, soft and hard at the same
+level, each must fail. The open strings are **real recordings** (`test/data/`); strummed chords are those
+recordings resampled to each chord note, as a sampler plays them. Other notes, bends and slides are
+synthetic. A note for that harness: synthetic chords made of exactly equal-tempered partials beat against each
+other (G3's 5th partial against E4's 3rd, 9 Hz), which the onset detector hears as extra attacks; strums
+built from the real recordings don't, so the test uses those.
+
+### Sources
+
+- **Matching notes.** [mir_eval](https://github.com/mir-evaluation/mir_eval), the music-information-retrieval
+  evaluation library (`mir_eval/transcription.py`, `match_notes`, and `util.py`, `_bipartite_match`, read): a
+  maximum bipartite matching of reference and estimated notes within an onset tolerance and a pitch tolerance.
+  The ±150 ms window is the open-source game [Performous](https://github.com/performous/performous)'s for
+  guitar notes (`game/guitarengine.hh`, `maxTolerance = 0.15`, read) and the app's own `Rhythm.MAX_WIN`. The
+  matching is Kuhn's algorithm (H. W. Kuhn, "The Hungarian method for the assignment problem", *Naval Research
+  Logistics Quarterly* 2, 1955). The pass mark is the Daily session's (`Course.NOTES_PASS`).
+- **The error loop.** R. A. Duke, A. L. Simmons & C. D. Cash, "It's not how much; it's how", *Journal of
+  Research in Music Education* 56(4), 2009 (abstract read): the best pianists found their errors, slowed down,
+  repeated the spot until it was right, and put it back in context. "10% slower" and "clean twice" are our
+  choice (BUILD-PLAN.md).
+- **Feedback fading.** The guidance hypothesis, A. W. Salmoni, R. A. Schmidt & C. B. Walter, "Knowledge of
+  results and motor learning", *Psychological Bulletin* 95, 1984; and C. J. Winstein & R. A. Schmidt,
+  "Reduced frequency of knowledge of results enhances motor skill learning", *J. Exp. Psych.: Learning,
+  Memory, and Cognition* 16(4), 1990: learners given results on fewer trials kept the skill better. Both
+  *via search* (not read here). The 0.8 mastery threshold is our choice.
+- **Swing.** The 2/3 triplet swing is B01's card and the Rhythm page's. Real swing ratios vary with tempo
+  (A. Friberg & A. Sundström, "Swing ratios and ensemble timing in jazz performance", *Music Perception* 19(3),
+  2002, *via search*: the authors' page couldn't be reached from the session that wrote this).
+- **The space metric** (one beat of silence in every two bars) and **the dynamics mark** (6 dB) are the B07 and
+  B09 cards' starting values; the improvising rules and their grader are the Daily session's; the licks and
+  their grader are the Licks page's; the tuner is the Tuner page's.
+- **The onset detector's dead time** is set from the pattern's shortest gap as the Rhythm page does it (45%,
+  30–90 ms), so a strum's six strings count as one attack.
+
 ## Using a USB audio interface (BOSS KATANA:GO and others)
 
 Plug the interface in, click **Enable microphone**, then pick it in the input list on the Hearing card. A guitar signal over USB is much cleaner than a mic in the room, so note detection is more reliable and the band can't leak in through the air. Switching devices runs **Auto-set** again, so stay quiet for a second.
@@ -691,7 +782,12 @@ Tips:
 | `course.html`, `css/course.css`, `js/course-app.js` | Beginner course map: progress, Continue, the track choice, every lesson locked, open or passed |
 | `js/course.js` | The course core (no DOM): lesson registry, schema validation, the prerequisite graph, unlocking, Continue, progress in `ff.course`, the grading windows, the skills of passed lessons |
 | `js/course-map.js` | Every lesson's id, title, needs, minutes and skills, as on the cards in `curriculum/CURRICULUM.md` |
-| `js/lessons/*.js` | One file per lesson (all stubs for now: `status: 'planned'`) |
+| `js/lessons/*.js` | One file per lesson (all stubs for now: `status: 'planned'`), and `_demo.js`, a lesson with every step type, off the map |
+| `lesson.html`, `css/lesson.css`, `js/lesson-app.js` | The lesson player: the step list and progress, the Hearing card, stand mode, self-rating, feedback fading, the left-handed mirror |
+| `js/lessonplay.js` | The lesson player's engine (no DOM): a step's expected performance, the note grader, the tempo ladder, the error loop, feedback fading, the space metric, dynamics, note and quiz items, the lesson Markdown |
+| `js/steps/*.js` | One runner per step type; `common.js` has the sound (part, band, click), the lesson tab, figures and the practice loop |
+| `test/steps.test.js` | The engine, and each graded step of the demo lesson played right and wrong as audio (real recordings where we have them) through the real detectors: `node web/test/steps.test.js` |
+| `test/lib/render.js` | Renders a step's expected performance to audio (right or with mistakes), and listens with the app's detectors |
 | `test/course.test.js` | The map against the cards, the graph, every lesson file against the schema, the validator, unlocking and progress, the windows, the Course link on every page: `node web/test/course.test.js` |
 | `pickups.html`, `css/pickups.css`, `js/pickups-app.js` | Pickup height page, styles and UI wiring: the figures, the measurements, the diagrams, the level check |
 | `js/pickups.js` | Gibson's and StewMac's pickup heights, units, what to turn and how far, the level check (no DOM) |

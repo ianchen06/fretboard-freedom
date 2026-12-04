@@ -8,8 +8,8 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
 
 | Task | What | Depends on | Status | Agent / PR |
 |---|---|---|---|---|
-| E1 | Course core and the map | none | review | branch `claude/gallant-hopper-wmp7sz` |
-| E2 | Lesson player and step runners | E1 | todo | |
+| E1 | Course core and the map | none | merged | PR #21 |
+| E2 | Lesson player and step runners | E1 | review | branch `claude/gallant-hopper-wmp7sz` |
 | E3 | Chords: shapes, checker, diagrams | E1, H1 for real data | todo | |
 | E4 | Ear tests and the beginner band | E1 | todo | |
 | E5 | The course in the Daily session | E1, E2 | todo | |
@@ -83,3 +83,28 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
 - **Card findings:** F15's need F09 is already implied by F10, and R05's need F10 by R03. Both are harmless and
   left as they are.
 - **Not done in E1:** `ff.course` isn't in the Daily session's Back up / Restore yet (`session-app.js` is E5's).
+
+## Notes from E2 (for the lead)
+
+- **The two formats E1 left open:** `notes` takes the same tokens as `tab` (`[[tick, token, duration], …]`,
+  absolute frets) but isn't checked against the pentatonic rules, so chromatic exercises and open-string tunes
+  go there. `scale: { id, key, box, dir: 'up' | 'down' | 'upDown' }` with `npb` (notes per beat) plays a box from
+  `scales.js`. `swing: true` swings the 8ths (written straight).
+- **Schema additions in `course.js`:** pass marks `distinct` (a count: different open strings, F02), `space` (a
+  share: B07) and `db` (B09's level difference). Step fields the runners read: `figure` (`neck`, `tab`,
+  `chordbox`) on explain; `kind`, `width`, `palm` on technique; `key`, `level`, `progression` on callresponse;
+  `rule` (`scale`, `three`, `rhythm`, `qa`, `third`, `chord`), `scale`, `chords`, `bars` on improv;
+  `strictOctave` and `backing` on graded steps. The validator doesn't check these yet.
+- **A clean pass of notes is stricter than the Daily session's:** besides ≥ 90% of the notes and the average
+  within ±60 ms, ≥ 90% must each be within ±60 ms. Without it a riff played straight instead of swung passed
+  (two notes 125 ms off, an average of 43 ms).
+- **Band:** the backing is a plain straight or swung groove from the band's drums, bass and the pad until E4
+  adds the beginner grooves; `piece.groove` is ignored until then.
+- **For E6:** `web/test/lib/render.js` renders a step's expected performance (right, or with given mistakes)
+  and listens with the app's detectors; `test/steps.test.js` shows how to feed the graders. Synthetic chords
+  give the onset detector extra attacks (their equal-tempered partials beat), so strums are rendered from the
+  real open-string recordings resampled to pitch.
+- **Not done in E2:** the `tune` step isn't run on audio in the tests (its engine and guide have their own
+  tests: `tunerengine`, `realguitar`, `tuneguide`); vibrato, legato, palm mute and stops reuse `technique.js`'s
+  graders, which `technique.test.js` already tests on audio.
+
