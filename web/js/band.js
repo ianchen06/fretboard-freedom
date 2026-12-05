@@ -6,6 +6,21 @@
 // - the guitars go through an amp: a built-in one (drive + cabinet EQ), or, for the lead, a
 //   Neural Amp Modeler capture you load yourself (vendor/nam, run in an AudioWorklet).
 // A lookahead scheduler plays the progression bar by bar and asks the page what the lead plays.
+//
+// The beginner grooves (the course's band, BUILD-PLAN.md package E4): grooveBar() says what a groove plays
+// in one bar, as data (no audio, so the tests read it in Node), and Band.groove() schedules that bar.
+// - rockSlow: a plain rock beat for the first lessons: hi-hat 8ths, kick on 1 and 3, snare on 2 and 4, the
+//   bass on the root each beat. Nothing busy, so a beginner hears the beat (our choice).
+// - strum: the same kit, lighter, under a strummed open-chord guitar (D D U U D U, the Song writing page's
+//   pop strum, js/songband.js) and a bass on the root and the 5th.
+// - slowBlues: 12/8. Four beats, each split into three: the ride (here the hi-hat) on every triplet 8th,
+//   kick on 1 and 3, snare on 2 and 4, a long-short bass on each beat walking up the chord's R 3 5 6.
+//   The course plays it from 45 bpm, counting the dotted-quarter beat (CURRICULUM.md, B11). The pattern is
+//   our own, written for this app from the common idiom, not taken from any recording or source.
+// - shuffle: the Call & response band's shuffle (below, scheduleBar) without its rhythm guitar, for a
+//   lesson where you play the rhythm part yourself.
+// Every groove works from 45 bpm up: note lengths are in beats, so the bass and strums get longer as the
+// tempo drops, and nothing assumes a minimum tempo.
 (function (root) {
   'use strict';
   const TPB = 12;
@@ -189,6 +204,114 @@
     return { input, output, setDrive: (v) => { pre.gain.value = v; } };
   }
 
+
+  // ---------- the beginner grooves ----------
+  // One bar of a groove, as data. opts: { bar (index in the run), bars (the run's length, so the last bar
+  // can fill), root (pitch class of the chord), pcs (the chord's pitch classes), notes (a guitar voicing
+  // for the strum, midi low to high; built from root and pcs when absent), swing (0.5 straight, 2/3
+  // triplet swing: where the "&" falls) }.
+  // Returns { meter: 4, swing, events: [{ part, at (beats from the bar's start), vol, midi?, notes?, dir?, len? (beats) }] }.
+  // part: kick, snare, hat, openHat, stick, crash (a loud open hat), bass, strum.
+  const GROOVES = {
+    rockSlow: { name: 'Beginner rock', feel: 'straight', guitar: false },
+    strum: { name: 'Strummed open chords', feel: 'straight', guitar: true },
+    slowBlues: { name: 'Slow blues (12/8)', feel: 'triplet', guitar: false },
+    shuffle: { name: 'Shuffle', feel: 'swung', guitar: false },
+  };
+  const BASS_LOW = 28; // E1: the bass's root sits in E1 … D♯2
+  const GUITAR_LOW = 40; // E2
+
+  // A strummable voicing from a chord's pitch classes when no shape is given: root in the bass, then the
+  // root, 3rd and 5th going up, as the Song writing band voices its chords (songband.js).
+  function chordVoicing(rootPc, pcs) {
+    const r = GUITAR_LOW + mod12(rootPc - 4);
+    const ivs = [...new Set((pcs || [rootPc]).map((pc) => mod12(pc - rootPc)))].sort((a, b) => a - b);
+    const third = ivs.find((x) => x >= 2 && x <= 5);
+    const fifth = ivs.find((x) => x >= 6 && x <= 8);
+    const seventh = ivs.find((x) => x === 10 || x === 11);
+    const out = [r];
+    if (fifth != null) out.push(r + fifth);
+    out.push(r + 12);
+    if (third != null) out.push(r + 12 + third);
+    if (seventh != null) out.push(r + 12 + seventh);
+    else if (fifth != null) out.push(r + 12 + fifth);
+    return out;
+  }
+
+  function grooveBar(id, opts = {}) {
+    const g = GROOVES[id];
+    if (!g) throw new Error(`Unknown groove ${id}`);
+    const { bar = 0, bars = 0, root: rootPc = 9 } = opts;
+    const pcs = opts.pcs || [rootPc, mod12(rootPc + 4), mod12(rootPc + 7)];
+    const swing = id === 'shuffle' ? 2 / 3 : id === 'slowBlues' ? 0.5 : opts.swing || 0.5;
+    const last = bars > 0 && bar % bars === bars - 1;
+    const first = bar === 0;
+    const ev = [];
+    const add = (part, at, vol, extra) => ev.push({ part, at, vol, ...extra });
+    const bassRoot = BASS_LOW + mod12(rootPc - 4);
+    const ivs = pcs.map((pc) => mod12(pc - rootPc));
+    const third = ivs.includes(3) && !ivs.includes(4) ? 3 : 4;
+    const fifth = ivs.includes(6) && !ivs.includes(7) ? 6 : 7;
+
+    if (id === 'rockSlow') {
+      for (let b = 0; b < 4; b++) {
+        add('hat', b, b % 2 ? 0.45 : 0.55);
+        add('hat', b + swing, 0.3);
+        add('bass', b, b === 0 ? 0.95 : 0.8, { midi: bassRoot, len: 0.9 });
+      }
+      add('kick', 0, 1);
+      add('kick', 2, 0.85);
+      add('snare', 1, 0.8);
+      if (last) { add('snare', 3, 0.7); add('snare', 3 + swing, 0.55); } else add('snare', 3, 0.8);
+      if (first) add('crash', 0, 0.45);
+    } else if (id === 'strum') {
+      for (let b = 0; b < 4; b++) add('hat', b, b % 2 ? 0.3 : 0.4);
+      add('kick', 0, 0.85);
+      add('kick', 2, 0.7);
+      add('stick', 1, 0.55);
+      add('stick', 3, 0.55);
+      if (last) { add('snare', 3 + swing, 0.45); add('snare', 3.75, 0.55); }
+      add('bass', 0, 0.9, { midi: bassRoot, len: 1.9 });
+      add('bass', 2, 0.8, { midi: bassRoot + fifth, len: 1.9 });
+      const notes = opts.notes && opts.notes.length ? [...opts.notes].sort((a, b) => a - b) : chordVoicing(rootPc, pcs);
+      // D D U U D U on the 8ths: 1, 2, &2, &3, 4, &4. Each strum rings until the next one.
+      const strokes = [[0, 'down', 0.85], [1, 'down', 0.65], [1 + swing, 'up', 0.5], [2 + swing, 'up', 0.5], [3, 'down', 0.65], [3 + swing, 'up', 0.5]];
+      strokes.forEach(([at, dir, vol], k) => {
+        const next = k + 1 < strokes.length ? strokes[k + 1][0] : 4;
+        add('strum', at, vol, { dir, notes: dir === 'down' ? notes : notes.slice(-4), len: next - at });
+      });
+      if (first) add('crash', 0, 0.35);
+    } else if (id === 'slowBlues') {
+      for (let b = 0; b < 4; b++) {
+        for (let k = 0; k < 3; k++) add('hat', b + k / 3, k === 0 ? (b % 2 ? 0.42 : 0.5) : k === 2 ? 0.3 : 0.2);
+        const walk = [0, third, fifth, 9][b];
+        add('bass', b, b === 0 ? 0.95 : 0.85, { midi: bassRoot + walk, len: 0.62 });
+        add('bass', b + 2 / 3, 0.6, { midi: bassRoot + walk, len: 0.3 });
+      }
+      add('kick', 0, 1);
+      add('kick', 2, 0.85);
+      add('kick', 3 + 2 / 3, 0.35);
+      add('snare', 1, 0.8);
+      if (last) { add('snare', 3, 0.7); add('snare', 3 + 1 / 3, 0.45); add('snare', 3 + 2 / 3, 0.6); } else add('snare', 3, 0.8);
+      if (first) add('crash', 0, 0.4);
+    } else if (id === 'shuffle') {
+      const run = opts.run || 0; // bars the chord has already lasted: the walk turns round every other bar
+      const walk = run % 2 === 0 || last ? [0, third, fifth, 9] : [10, 9, fifth, third];
+      for (let b = 0; b < 4; b++) {
+        add('hat', b, b % 2 ? 0.55 : 0.7);
+        add('hat', b + swing, 0.32);
+        add('bass', b, b === 0 ? 1 : 0.85, { midi: bassRoot + walk[b], len: 0.875 });
+      }
+      add('kick', 0, 1);
+      add('kick', 2, 0.8);
+      add('snare', 1, 0.85);
+      if (last) { add('snare', 3, 0.75); add('snare', 3 + 1 / 3, 0.5); add('snare', 3 + 2 / 3, 0.65); } else add('snare', 3, 0.85);
+      if (first) add('openHat', 0, 0.35);
+    }
+    ev.sort((a, b) => a.at - b.at);
+    return { meter: 4, swing, events: ev };
+  }
+
   // ---------- band ----------
   class Band {
     constructor(ctx) {
@@ -249,6 +372,16 @@
       const rhythmSend = ctx.createGain();
       rhythmSend.gain.value = 0.25;
       pan.connect(rhythmSend).connect(this.room);
+
+      // The grooves' strummed guitar: clean, a little to the right, with some room.
+      this.strumBus = ctx.createGain();
+      this.strumBus.gain.value = 2; // about 3 dB under the drums and bass together (measured offline, Chromium)
+      const strumPan = ctx.createStereoPanner();
+      strumPan.pan.value = 0.25;
+      this.strumBus.connect(biquad(ctx, 'highpass', 90, 0.7)).connect(biquad(ctx, 'lowpass', 7000, 0.7)).connect(strumPan).connect(this.dropBus);
+      const strumSend = ctx.createGain();
+      strumSend.gain.value = 0.3;
+      strumPan.connect(strumSend).connect(this.room);
 
       // Lead: leadIn → amp (built-in or NAM) → leadOut → lead volume.
       this.leadIn = ctx.createGain();
@@ -360,6 +493,7 @@
         legato: { dur: 3.2, t60: 3.4, pick: 0.3, pickup: 0.2, tone: 0.2, level: 0.42 },
         mute: { dur: 0.5, t60: 0.2, pick: 0.15, pickup: 0.16, tone: 0.5, level: 0.5 },
         bass: { dur: 2.2, t60: 2.6, pick: 0.22, pickup: 0.1, tone: 0.2, level: 0.6 },
+        strum: { dur: 2.4, t60: 1.8, pick: 0.2, pickup: 0.22, tone: 0.62, level: 0.36 },
       }[kind];
       const data = renderString(sr, midi, opts);
       b = this.ctx.createBuffer(1, data.length, sr);
@@ -461,6 +595,30 @@
       const now = this.ctx.currentTime + 0.01;
       this.leadNote({ fretMidi: midi, bend: 0, tech: 'pick', vib: false }, now, 1.4);
       this.lead = null;
+    }
+
+    // ---------- the beginner grooves ----------
+    // Schedules one bar of a groove (grooveBar) with beat 1 at t0 and `beat` seconds a beat. Returns the
+    // scheduled items (each is also in this.live, so stop() and a page's own hush can silence them).
+    groove(id, t0, beat, opts = {}) {
+      this.init();
+      const d = this.drums;
+      const bar = grooveBar(id, opts);
+      const human = () => (Math.random() - 0.5) * 0.006;
+      const items = [];
+      for (const e of bar.events) {
+        const when = t0 + e.at * beat + (e.at > 0 ? human() : 0);
+        if (e.part === 'bass') items.push(this.play(this.buffer('bass', e.midi), this.bassBus, when, { vol: e.vol, stopAt: when + e.len * beat }));
+        else if (e.part === 'strum') {
+          const order = e.dir === 'up' ? [...e.notes].reverse() : e.notes;
+          const gap = e.dir === 'up' ? 0.008 : 0.011;
+          order.forEach((m, j) => items.push(this.play(this.buffer('strum', m), this.strumBus, when + j * gap, { vol: e.vol * (j === 0 && e.dir === 'down' ? 1 : 0.85), stopAt: t0 + (e.at + e.len) * beat + 0.02 })));
+        } else {
+          const buf = e.part === 'crash' ? d.openHat : d[e.part];
+          if (buf) items.push(this.play(buf, this.drumBus, when, { vol: e.vol }));
+        }
+      }
+      return items;
     }
 
     // ---------- transport ----------
@@ -591,5 +749,6 @@
   }
 
   root.Band = Band;
-  root.BandLib = { renderString, renderDrums, renderRoom, makeAmp, biquad, TPB, BAR };
-})(window);
+  root.BandLib = { renderString, renderDrums, renderRoom, makeAmp, biquad, TPB, BAR, GROOVES, grooveBar, chordVoicing };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { Band, BandLib: root.BandLib };
+})(typeof window !== 'undefined' ? window : globalThis);

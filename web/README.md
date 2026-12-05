@@ -675,7 +675,9 @@ in `curriculum/BUILD-PLAN.md`. `lesson.html?id=_demo` (`js/lessons/_demo.js`, no
   | `piece` | an original piece with the band, start to finish | strums or notes as above, passed at 90% at the gate tempo |
   | `dynamics` | play soft, then hard | each attack's level: the hard ones ≥ `pass.db` (default 6 dB) louder |
 
-  `chord`, `changes` and `ear` come with E3 and E4; until then the player says so and offers the self-rating.
+  | `ear` | answer by ear: higher or lower, major or minor, major or 7, straight or swung; play back a rhythm; tap the changes of a 12-bar | `eartest.js` (below, *Ear tests and the beginner band*) |
+
+  `chord` and `changes` come with E3; until then the player says so and offers the self-rating.
 - **Notes are graded by position.** Each written note is matched to a played note of the same pitch near its
   own time, within ±150 ms (narrower when the next note of that pitch is closer), as a maximum bipartite
   matching: no note counts twice, and an early note can't take its neighbour's match. A pass is clean with
@@ -698,9 +700,10 @@ in `curriculum/BUILD-PLAN.md`. `lesson.html?id=_demo` (`js/lessons/_demo.js`, no
   passes, and the map marks the lesson *self-rated*.
 - **Left-handed** mirrors the neck and the chord boxes. **Play the part along with me** plays the part
   while you play it. **Stand mode** (F) works as on the practice pages.
-- **The band.** Until E4 adds the beginner grooves to `band.js`, a step's backing is a plain one built from
-  the band's own drums and bass and the pad: kick on 1 and 3, snare on 2 and 4, hi-hat 8ths (swung when the
-  step swings), the bass root on 1 and 3, the chord held on the pad, or a drone for an improv with no chords.
+- **The band.** A step whose piece names a groove (`piece.groove`, or `groove` on the step) gets that
+  beginner groove from `band.js` (below). Otherwise its backing is a plain one built from the band's own
+  drums and bass and the pad: kick on 1 and 3, snare on 2 and 4, hi-hat 8ths (swung when the step swings),
+  the bass root on 1 and 3, the chord held on the pad, or a drone for an improv with no chords.
 - Progress is recorded per step in `ff.course` (passed, best score, tries, tempo) through `Course.Progress`.
 
 ### How it's tested
@@ -742,6 +745,101 @@ built from the real recordings don't, so the test uses those.
   their grader are the Licks page's; the tuner is the Tuner page's.
 - **The onset detector's dead time** is set from the pattern's shortest gap as the Rhythm page does it (45%,
   30–90 ms), so a strum's six strings count as one attack.
+
+## Ear tests and the beginner band (`js/eartest.js`, `js/steps/ear.js`, `band.js`)
+
+The course's `ear` step and the band's beginner grooves (BUILD-PLAN.md, package E4). Try them all in
+`lesson.html?id=_ear`, a demo lesson that isn't on the map.
+
+### The ear tests
+
+| `test` | What you hear | What you do | Card |
+|---|---|---|---|
+| `higherLower` | two half notes at 85 bpm, heard twice | tap *Higher* or *Lower* | F02 (5 items, 4 to pass) |
+| `rhythmRecall` | four clicks, one bar of quarters and halves on the open low E, four more clicks | play it back on the low E with the click | F03 (4 items, 70 → 80 bpm, 3 to pass) |
+| `majorMinor` | an open chord strummed, then picked string by string | *Major* or *Minor* | F08 (8 items, 6 to pass) |
+| `majorSeven` | E, A or D, plain or as a 7th chord | *Major* or *7* | B03 (6 items, 5 to pass) |
+| `straightSwung` | a two-bar phrase of 8ths with the hi-hat | *Straight* or *Swung* | B01 (6 items, 5 to pass) |
+| `form` | the band plays a 12-bar, three times round | tap when the IV arrives and when the V does (`taps: 'IV-V'`), or the first bar of every new chord (`taps: 'changes'`) | F09, B04 |
+
+- **Guessing can't pass.** Each test has as many of one answer as of the other, shuffled so that no answer
+  comes more than three times running. With two buttons, passing by luck happens 19% of the time for 4 of 5,
+  14% for 6 of 8 and 11% for 5 of 6, and always pressing one button never passes. Each try draws new items.
+- **Feedback right away.** Each answer gets *Right* or *Not quite* and why. After a wrong one, a button plays
+  both versions side by side: the same chord as major and as minor (or as 7), or the same phrase straight
+  and swung. You can play each item as often as you like before answering.
+- **Higher or lower** starts with big steps (a 5th) and ends with small ones (a whole step). The first note
+  is a natural note from E3 to A4.
+- **Rhythm recall** is graded by the Rhythm page's grader (`Rhythm.Grader`) with the step's window
+  (`beginner` in Foundations). Only attacks in your bar count, so the example coming out of the speaker
+  doesn't. A half note puts a "tie" on its second beat, so an attack there counts as an extra stroke (playing
+  a half note as two quarters is the usual mistake). A short run allows no extra stroke.
+- **The chords** come from the lesson player's shapes (`LessonSteps.voicing`, which takes `chordshapes.js`'s
+  shapes once E3 adds them): Em, Am, Dm and E, A, D, C, G for major or minor; E, A, D and E7, A7, D7 for
+  major or 7.
+- **Swung** is the triplet long-short, the "&" at 2/3 of the beat (2:1), as everywhere in the app; the test
+  plays it at 90 bpm.
+- **The form.** A tap counts for a change from one beat before its bar to two beats after it: counting
+  ahead and tapping on the bar is fine, and so is hearing the change and tapping just after. Each target
+  takes one tap; other taps are extras. A round is right when every change in it is tapped with at most
+  one stray tap. The step's mark is rounds right (`pass.correct` of `pass.of`) or, with `pass.score`, the
+  share hits ÷ (changes + extra taps). The bars are numbered and the current one is lit while the band
+  plays; the chords appear only at the end. *Space* taps too.
+- With no pass mark on the step, all but one item must be right (all of them when there are fewer than four).
+
+### The beginner grooves
+
+`BandLib.grooveBar(id, opts)` says what a groove plays in one bar, as data, and `Band.groove(id, t0, beat, opts)`
+schedules it. The lesson player plays one whenever a step's piece names it (`piece.groove`).
+
+| `groove` | Drums | Bass | Guitar |
+|---|---|---|---|
+| `rockSlow` | hi-hat 8ths, kick on 1 and 3, snare on 2 and 4 | the root on every beat | none: you play |
+| `strum` | hi-hat on the beats, kick 1 and 3, cross-stick 2 and 4 | root on 1, 5th on 3 | an open chord strummed D D U U D U (the step's shape, clean) |
+| `slowBlues` | 12/8: the hi-hat on every triplet 8th, kick 1 and 3, snare 2 and 4 | long-short on each beat, walking R 3 5 6 | none |
+| `shuffle` | the Call & response shuffle: hi-hat on the beats and the swung "&"s | the walking boogie, R 3 5 6 then ♭7 6 5 3 | none (its rhythm guitar left out: you play the boogie) |
+
+The last bar of a run fills on the snare. Lengths are in beats, so every groove plays from 45 bpm (the
+slow blues counts the dotted-quarter beat: a bar lasts 5.3 s at 45) up to the app's fastest tempos. The
+patterns are our own, written for the app from the common idioms; none is transcribed.
+
+### How it's tested
+
+`test/eartest.test.js`: 200 draws of each choice test are balanced with no long runs; each chord is the
+quality its answer says (spelled from the shape's notes); higher and lower are what they say, heard
+twice at 85 bpm; guessing odds as quoted. **Rhythm recall on audio**: every bar the test makes, at its
+tempo, rendered with the **real recording of the open low E string** (`test/data/guitar-acoustic-E2`) and
+with synthetic plucks, and the example bar rendered before it as speaker bleed, goes through the app's
+onset detector and the grader. The right one passed **24 of 24** (12 bars at 70 to 80 bpm, real and
+synthetic). Each wrong version failed **12 of 12**: one note 80 ms late, a note left out, a half note played
+as two quarters, and a different bar (four quarters for one with a half note, or two halves for four
+quarters). Before this package there was no ear step at all: the player offered only the self-rating. A swung phrase rendered to audio and run through the
+onset detector comes back at a long:short ratio of 2.00 (2:1 written). The form's taps: on the bar,
+1.5 beats late and just ahead all count; 3 beats late misses; tapping every bar fails. Each groove: kick on
+1, backbeat on 2 and 4, the bass on the root in the bass's range, a fill in the last bar, the 12/8 hi-hat on
+every triplet, the strum's D D U U D U with each strum ringing to the next.
+
+What isn't tested in Node: the sound of the grooves themselves (Web Audio). The lead listens to each one in
+`_ear` (the package's "Done when").
+
+### Sources
+
+- **RSL Rockschool**, *Guitar Syllabus Guide 2012–2018*, the Debut ear tests as `curriculum/README.md`
+  quotes them: Melodic Recall, "two half notes one after the other" at 85 bpm, higher or lower; Rhythmic
+  Recall, "a two-bar rhythm … on the lowest-sounding E string" at 80 bpm. The guide's host
+  (cloud.rslawards.com) wasn't reachable from the session that built this, so those quotes were not
+  re-read here. We keep RSL's 85 bpm half notes. "Heard twice" and the one-bar recall at 70 → 80 bpm are
+  the course's cards, not RSL's. F08's card says RSL Grade 1 asks for major or minor; that is unconfirmed
+  for the same reason, and the app doesn't claim it.
+- **Swing**: the app's 2:1 triplet swing (`js/rhythm.js`, `js/lessonplay.js`). Friberg & Sundström, "Swing
+  ratios and ensemble timing in jazz performance: evidence for a common rhythmic pattern", *Music
+  Perception* 19(3), 2002, measured swing ratios that change with tempo. Its host wasn't reachable from here,
+  so we cite no figure from it and play the textbook 2:1 at a moderate tempo (our choice).
+- **Feedback after each answer**: Salmoni, Schmidt & Walter (1984), as the quiz step (above).
+- **Open-source ear trainers**: we meant to compare GNU Solfege's exercises (question order, test mode),
+  but its repositories (git.savannah.gnu.org, GitHub mirrors) weren't reachable from this session; not read.
+- **Our choices**, to tune with real beginners (BUILD-PLAN.md, H2): the tap window (−1 to +2 beats), one stray
+  tap per round, big-to-small steps in higher or lower, 90 bpm for swing, and the grooves' patterns.
 
 ## Using a USB audio interface (BOSS KATANA:GO and others)
 
@@ -787,6 +885,9 @@ Tips:
 | `js/lessonplay.js` | The lesson player's engine (no DOM): a step's expected performance, the note grader, the tempo ladder, the error loop, feedback fading, the space metric, dynamics, note and quiz items, the lesson Markdown |
 | `js/steps/*.js` | One runner per step type; `common.js` has the sound (part, band, click), the lesson tab, figures and the practice loop |
 | `test/steps.test.js` | The engine, and each graded step of the demo lesson played right and wrong as audio (real recordings where we have them) through the real detectors: `node web/test/steps.test.js` |
+| `js/eartest.js` | The ear tests (no DOM): items, balanced answers, what to play, rhythm recall and form-tap grading |
+| `js/lessons/_ear.js` | Demo lesson (not on the map): every ear test and every beginner groove |
+| `test/eartest.test.js` | The ear tests and the grooves; rhythm recall played right and wrong as audio through the onset detector: `node web/test/eartest.test.js` |
 | `test/lib/render.js` | Renders a step's expected performance to audio (right or with mistakes), and listens with the app's detectors |
 | `test/course.test.js` | The map against the cards, the graph, every lesson file against the schema, the validator, unlocking and progress, the windows, the Course link on every page: `node web/test/course.test.js` |
 | `pickups.html`, `css/pickups.css`, `js/pickups-app.js` | Pickup height page, styles and UI wiring: the figures, the measurements, the diagrams, the level check |
@@ -817,7 +918,7 @@ Tips:
 | `licks.html`, `css/licks.css` | Call & response page and its styles |
 | `js/licks-blues.js` | The lick library (tab tokens, written in A) |
 | `js/lickgen.js` | Rule checker, chord fit, generator, retargeting, grading (no DOM) |
-| `js/band.js` | Backing band: synthesized drums/bass/guitars, amps (built-in or NAM), scheduler |
+| `js/band.js` | Backing band: synthesized drums/bass/guitars, amps (built-in or NAM), scheduler, and the course's beginner grooves (rock, strummed open chords, 12/8 slow blues, shuffle) |
 | `js/tab.js` | SVG tab with bends, slides, hammer-ons and a playhead |
 | `js/micpanel.js` | The Hearing card shared by every page: input device and channel, output device, interface tips, sensitivity, tuner (and its precise mode) |
 | `js/licks-app.js` | Call & response UI wiring |
