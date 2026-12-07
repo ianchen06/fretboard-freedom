@@ -218,6 +218,39 @@ section('piece: Demo drift');
   check(!three.clean, `three missed fail (hit ${three.st.hitRate.toFixed(2)})`);
 }
 
+// A looping step (the runners loop until Stop): each pass is graded on its own, with the next pass's first
+// note and the last pass's held note in its window. Found by the end-to-end harness (test/e2e/run.js).
+section('looping: passes graded one by one');
+{
+  const looped = (perf, bpm, opts, n = 3) => {
+    const audio = render(perf, { bpm, passes: n, ...opts });
+    const { frames, events, onsets } = listen(audio.buf);
+    const g = new LP.NoteGrader(perf, { t0: audio.t0, bpm, loop: true, passes: n });
+    const all = [...frames.map((f) => ({ k: 'f', t: f.t, f })), ...onsets.map((o) => ({ k: 'o', t: o.t, o })), ...events.map((e) => ({ k: 'n', t: e.t, e }))].sort((a, b) => a.t - b.t);
+    for (const x of all) {
+      if (x.k === 'f') g.frame(x.f);
+      else if (x.k === 'o') g.onset(x.o.t);
+      else g.heard(x.e.midi, x.e.playedAt, x.e.t);
+    }
+    return g.flush(audio.buf.length / SR + 5).map((r) => r.result);
+  };
+  const sp = LP.expand(stepOf('Slide up'));
+  const slides = looped(sp, C.gateBpm(stepOf('Slide up')), { real: false });
+  check(slides.length === 3 && slides.every((r) => r.clean && r.wrong === 0), `three slides in a loop, each pass clean (wrong ${slides.map((r) => r.wrong)})`);
+  const riffs = looped(riff, 80, {});
+  check(riffs.every((r) => r.clean && r.wrong === 0), `the riff three times round, each pass clean (wrong ${riffs.map((r) => r.wrong)})`);
+  const bad = looped(riff, 80, { mod: (e) => (e.i === 2 ? { ...e, midi: e.midi + 5, fretMidi: e.fretMidi + 5 } : e) });
+  check(bad.every((r) => !r.clean), 'a wrong note every pass still fails every pass');
+  // A bend in a loop: the last pass's last note (the bend's target) rings into the bend's attack.
+  const bst = stepOf('A whole-step bend');
+  const bp = LP.expand(bst);
+  const bendOk = (r) => r.clean && r.bends.length && r.bends.every((b) => b.cents != null && Math.abs(b.cents) <= bst.pass.cents);
+  const bends = looped(bp, C.gateBpm(bst), { real: false });
+  check(bends.every(bendOk), `three bends in a loop, each pass clean (bends ${bends.map((r) => r.bends.map((b) => (b.cents == null ? 'none' : Math.round(b.cents))))})`);
+  const halves = looped(bp, C.gateBpm(bst), { real: false, mod: (e) => (e.bend ? { ...e, bend: 1, midi: e.fretMidi + 1 } : e) });
+  check(halves.every((r) => !bendOk(r)), `bent a half step, every pass fails (bends ${halves.map((r) => r.bends.map((b) => (b.cents == null ? 'none' : Math.round(b.cents))))})`);
+}
+
 section('technique: bend and slide');
 {
   const st = stepOf('A whole-step bend');

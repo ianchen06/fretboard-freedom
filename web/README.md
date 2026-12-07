@@ -719,6 +719,59 @@ synthetic. A note for that harness: synthetic chords made of exactly equal-tempe
 other (G3's 5th partial against E4's 3rd, 9 Hz), which the onset detector hears as extra attacks; strums
 built from the real recordings don't, so the test uses those.
 
+### End to end, in a browser (`test/e2e/`)
+
+`node web/test/e2e/run.js F06` (lesson ids; default `_demo _chords`; `STEP=4` for one step, numbered as the lesson
+shows them) opens `lesson.html` in Chromium (Playwright, from disk) and plays each graded step, right and
+wrong, into the page as its microphone. It then reads the result from the page: the step's `passed` in
+`ff.course`. Each line is ✓ when the outcome is the one wanted, and the run exits non-zero otherwise. It is
+outside the `web/test/*.test.js` glob, as it takes minutes and needs Chromium.
+
+- **The performance comes from the step itself**, as its listen step plays it. Notes and strums come from
+  `LessonPlay.expand` (rendered by `test/lib/render.js`). A chord comes from the step's shape, as real notes
+  mixed into a strum (`test/lib/strums.js`). Note and tune steps use the strings the step asks for. A lesson
+  needs no test data of its own.
+- **The wrong versions** are a beginner's mistakes:
+  - a wrong note;
+  - enough notes left out to fall under the 90% hit rate;
+  - everything 80 ms late;
+  - strums left out;
+  - a bend a half step short, or not bent;
+  - a string muted by a finger, a fret off, or a × string ringing;
+  - a string 20 cents flat;
+  - the same string every time;
+  - no contrast between soft and hard.
+- **The mic.** An injected `getUserMedia` hands the app a MediaStream from its own AudioContext (a
+  `MediaStreamAudioDestinationNode`). The app takes it as it takes a real input: through the Hearing card,
+  the note tracker and the onset worklet. Audio is played into it on the app's audio clock, so beat 1 of
+  the performance lands where the step's count-in puts it.
+  - The plan's Chromium flags (`--use-fake-device-for-media-stream --use-file-for-fake-audio-capture`)
+    can't do that: the file starts when the mic opens and loops, while a step's count-in starts at the
+    Start button.
+- **Timed steps start at their gate tempo.** The harness seeds the step's saved tempo, so a right run passes
+  without climbing the ladder.
+- **Not driven:**
+  - steps answered by tapping (quizzes, the choice ear tests);
+  - `vibrato`, `callresponse` and `improv` (their graders are tested on audio in `test/steps.test.js`).
+
+What it found that the Node tests didn't:
+
+- **Looping steps graded every pass but the last as wrong.** A step loops until Stop. The note grader's
+  window for a pass runs 150 ms past its end, so the next pass's first note fell in it, matched nothing and
+  counted as wrong. A note held over the start of the next window was cut there and read as a new note.
+  `steps.test.js` grades a single pass, so it never saw this.
+  - Fixed in `LessonPlay.NoteGrader.grade`: the neighbouring passes' notes are matched but not graded
+    (`gradeNotes`' `context`), and notes are read from 2 s before the window.
+  - `steps.test.js` now grades three looped passes.
+- **A short bend passed from the second pass on.** In a loop, the bend's target note from the end of the
+  last pass rang into the bend's attack, and a pitch frame describes the ~40 ms before it. So the first
+  frames after the pick read the target, and the bend's measured top was "+0¢" however far it went. The top
+  is now read from 60 ms after the attack.
+
+On `_demo` and `_chords` every driven outcome is right (44 of 44; vibrato, callresponse and improv not
+driven). The course's own lessons (F01–R12) are still planned stubs: the harness runs each one as its author
+writes it.
+
 ### Sources
 
 - **Matching notes.** [mir_eval](https://github.com/mir-evaluation/mir_eval), the music-information-retrieval
@@ -745,6 +798,10 @@ built from the real recordings don't, so the test uses those.
   their grader are the Licks page's; the tuner is the Tuner page's.
 - **The onset detector's dead time** is set from the pattern's shortest gap as the Rhythm page does it (45%,
   30–90 ms), so a strum's six strings count as one attack.
+- **The end-to-end harness's mic.** The W3C Web Audio API's `MediaStreamAudioDestinationNode` (a node whose
+  output is a MediaStream) and Playwright's `page.addInitScript` (runs before the page's own scripts), from
+  their specification and documentation. The Chromium fake-capture flags were checked against the BUILD-PLAN's
+  suggestion and Chromium's switch list, *via search*: the file plays from when capture starts.
 
 ## Ear tests and the beginner band (`js/eartest.js`, `js/steps/ear.js`, `band.js`)
 
@@ -1044,6 +1101,7 @@ Tips:
 | `test/chordshapes.test.js` | Every shape against the theory engine and the cards: `node web/test/chordshapes.test.js` |
 | `test/chordcheck.test.js` | The checker's accuracy on right and wrong strums, synthetic and from real recorded notes: `node web/test/chordcheck.test.js` |
 | `test/lib/strums.js`, `test/data/notes/`, `tools/gen-guitar-notes.sh` | Strums for the checker's tests, the real notes they're mixed from, and the script that makes them |
+| `test/e2e/run.js`, `test/e2e/browser.js` | The end-to-end harness: each graded step of a lesson played right and wrong into `lesson.html` in Chromium as its mic: `node web/test/e2e/run.js F06` |
 | `test/lib/render.js` | Renders a step's expected performance to audio (right or with mistakes), and listens with the app's detectors |
 | `test/course.test.js` | The map against the cards, the graph, every lesson file against the schema, the validator, unlocking and progress, the windows, the Course link on every page: `node web/test/course.test.js` |
 | `pickups.html`, `css/pickups.css`, `js/pickups-app.js` | Pickup height page, styles and UI wiring: the figures, the measurements, the diagrams, the level check |

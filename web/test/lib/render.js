@@ -114,14 +114,10 @@ function addShifted(buf, start, midi, { amp = 0.6, dur = 1.6 } = {}) {
   }
 }
 
-// Open-position voicings for strummed chords (low E string first; null = not played), until E3's
-// chordshapes.js exists.
-const OPEN = [40, 45, 50, 55, 59, 64];
-const VOICING = {
-  Em: [0, 2, 2, 0, 0, 0], Am: [null, 0, 2, 2, 1, 0], E: [0, 2, 2, 1, 0, 0], A: [null, 0, 2, 2, 2, 0],
-  D: [null, null, 0, 2, 3, 2], G: [3, 2, 0, 0, 0, 3], C: [null, 3, 2, 0, 1, 0],
-};
-const chordMidis = (name) => (VOICING[name] || [0, 0, 0, 0, 0, 0]).map((f, s) => (f == null ? null : OPEN[s] + f)).filter((m) => m != null);
+// The notes of a strummed chord: the course's shape (js/chordshapes.js), low string first.
+const CS = require('../../js/chordshapes.js');
+const chordMidis = (name) => CS.midis(name) || [40, 45, 50, 55, 59, 64];
+const VOICING = Object.fromEntries(CS.COURSE.map((c) => [c, CS.get(c).frets]));
 
 // perf: from LessonPlay.expand; bpm; lead: seconds of silence before beat 1 (where t0 falls).
 // mod(e) → null (leave it out), or { ...e, midi, shift (s) }: wrong versions. extra: [{ t (beats), midi }].

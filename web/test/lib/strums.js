@@ -139,4 +139,12 @@ function strum(frets, mistakes = [], opts = {}) {
   return { x: buf.subarray(a, a + n), buf, sounding, sampleRate: SR, attack: 0.02 };
 }
 
-module.exports = { SR, strum, kinds, avail, OPEN, rng };
+// One picked note (real, from the nearest recording), as { buf } with its attack 20 ms in.
+function note(midi, { how = 'acoustic', amp = 0.3, cents = 0, dur = 1.4 } = {}) {
+  const buf = new Float32Array(Math.ceil((dur + 0.1) * SR));
+  if (how === 'synth') addSynth(buf, midi, 0.02, rng(midi), { amp, cents, dur });
+  else addReal(buf, how, midi, 0.02, { amp, cents, dur });
+  return { buf, sampleRate: SR };
+}
+
+module.exports = { SR, strum, note, kinds, avail, OPEN, rng };
