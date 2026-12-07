@@ -841,6 +841,154 @@ What isn't tested in Node: the sound of the grooves themselves (Web Audio). The 
 - **Our choices**, to tune with real beginners (BUILD-PLAN.md, H2): the tap window (−1 to +2 beats), one stray
   tap per round, big-to-small steps in higher or lower, 90 bpm for swing, and the grooves' patterns.
 
+## Chords: shapes, the checker and chord boxes (`js/chordshapes.js`, `js/chordcheck.js`, `js/chordbox.js`)
+
+The course's `chord` and `changes` steps (BUILD-PLAN.md, package E3). Try them in `lesson.html?id=_chords`,
+a demo lesson that isn't on the map.
+
+### The shapes
+
+`ChordShapes.get(name)` gives the shape the course teaches for a chord: frets and fingers (low E string
+first, as in "x02210"), the barre, the root and its string. Lessons name chords and never spell them out.
+
+- **Open chords** on the cards: Em Am E A D G C Dm, E7 A7 D7 B7 G7 C7, Am7 Dm7 Em7, Dsus2 Dsus4 Asus2
+  Asus4 Esus4. The fingerings are the usual ones in beginner methods. Where methods differ, we took the
+  card's spelling or the one with fewer fingers: G is 320003 with fingers 2-1-3, and Em7 is 020000.
+- **Power chords**: root and 5th, the root on the low E string up to the 5th fret (E5 open, F5 … A5), else
+  on the A string (B♭5 … D5). That puts F11's A5 and D5 at the 5th fret, as the card asks. `A5:3` adds the
+  octave (R01). `A5@5` and `D5@4` are the open A5 and D5.
+- **Barre chords** for any other major, minor, 7 or m7 chord: the E shape (root on the low E string) or
+  the A shape, whichever sits lower. F and Fm are E shapes at the 1st fret; B♭ and Bm are A shapes (R06).
+  `A@6` asks for a string.
+- **Double stops** (B06): `ds:5` is the B and high e strings at the 5th fret, `ds:7-5` the B at 7 and the e at 5.
+
+`test/chordshapes.test.js` spells every shape with `theory.js`. Every sounding note is a chord tone. Every
+chord tone is there, except that a 7th chord may leave out its 5th (the open C7 does). The root is the
+lowest note, on the string the shape says. The strings are adjacent. The hand can reach the shape:
+fretted notes within four frets, one finger per fret unless it's a barre, and no finger behind a lower
+one. The shapes the cards spell out (F06 Em 022000, Am x02210, F08 E 022100, B03's 7ths, F11's power
+chords, R06's barres) are checked note for note. `course.test.js` checks every chord a lesson names
+against these shapes.
+
+### The chord checker
+
+After one strum, it tells the learner what each string did. The checker knows which chord the learner is
+fretting, so it asks one question per string: is *that* note there? It doesn't have to work out an
+unknown chord. It takes one spectrum of about 0.7 s, starting just after the attack, and reads each
+string's partials near where they should be. That is "Strum all six"'s method (`polytune.js`, Tuner page).
+
+| Verdict | Means | The learner sees |
+|---|---|---|
+| ok | the note is there, in tune within ±25 cents | ✓ |
+| out | there, but more than 25 cents off: pressed too hard, or out of tune | ≈ |
+| wrong | not this note, but one a fret or two away | ↕ |
+| missing | the string didn't ring: a finger touching it, or not pressed down | ✗ |
+| rings | a × string rang | ! |
+| unsure | a strum can't tell (see below) | ? |
+
+A strum is **clean** when no string is out, wrong, missing or ringing.
+
+**What one strum can't tell.** A chord's strings share partials. In Em, every partial of E3, B3 and E4
+is also a partial of E2 or B2, so the spectrum looks the same whether those strings rang or not. The
+checker judges each string only on partials that no other string of the chord has. Strings with none
+are marked unsure, and a strum isn't held against the learner for them. We tried telling them apart by
+the lower string's spectral envelope (Klapuri's spectral smoothness: how loud the lower string should be
+at the shared partial, from its own partials either side). On our test strums, the excess over that
+envelope was 0–20 dB when the upper string rang and −15 to +18 dB when it didn't, too close to judge by.
+So two thirds of the played strings get a verdict:
+
+| Unjudged strings (strum alone) | Chords |
+|---|---|
+| none | D7, E5, A5, D5 |
+| high e | A7, Am7 |
+| B | D, Dm, Dsus4 |
+| B, high e | E7, C, B7 |
+| G, high e | Am, A, Asus2, B♭, Bm |
+| D, B, high e | Em, E, F, Fm |
+| G, B, high e | G |
+
+The chord step closes that gap. After the first clean strum it asks for the unjudged strings picked one
+at a time, keeping the chord fretted, and the note tracker checks each one. B03's step (`pick: true`)
+picks every string after the strum, as RSL Grade 3 plays dominant 7ths.
+
+**Accuracy** (`node web/test/chordcheck.test.js`, `FULL=1` for these numbers: 23 chords, 6 strums each).
+The strums are synthetic stiff strings, or mixes of real single notes recorded on an acoustic and an
+electric guitar (`test/data/notes`). Each mix uses the nearest recorded note, resampled at most two
+semitones to pitch. A strum staggers the strings 8–17 ms apart, with levels spread 8 dB, the strings a
+few cents out, and room noise. Each mistake is made on each played string in turn:
+
+| | synthetic | real notes, acoustic | real notes, electric |
+|---|---|---|---|
+| Right strums: judged strings ok | 98.6% (408/414) | 100% (414/414) | 100% (414/414) |
+| Right strums: clean | 95.7% (132/138) | 98.6% (136/138) | 100% (138/138) |
+| Right strums: × strings quiet | 100% (174/174) | 98.9% (172/174) | 100% (174/174) |
+| A finger touching a string: caught | 100% (414/414) | 98.8% (409/414) | 100% (414/414) |
+| A fret off: caught | 100% (414/414) | 96.9% (401/414) | 99.8% (413/414) |
+| 40 cents sharp or flat: caught | 97.1% (402/414) | 100% (414/414) | 100% (414/414) |
+| A × string ringing: caught | 100% (174/174) | 97.7% (170/174) | 100% (174/174) |
+| The other strings not blamed for a mistake | 97.6–99.1% | 98.6–99.6% | 99.1–100% |
+
+The "caught" rows count only strings the strum judges; unjudged strings are the pick check's job.
+Another chord is never taken for the one asked: each strum of 10 pairs of chords (F08–R06's changes among
+them, both ways, on all three sources) failed as the other chord, 60 of 60, with the full window and
+with the changes step's 0.34 s window. That shorter window gets the right chord
+clean 95% of the time (57/60).
+
+**This isn't yet a measurement on real strums.** The real-note mixes have real strings' partials, decay
+and body. They lack sympathetic ringing between strings, pick noise and a real strum's damping. The plan
+(BUILD-PLAN E3) asks for the owner's recordings (human task H1). If real strums score under 95%, the chord
+step changes to "chord heard" plus the learner's own yes or no. That is one setting, `ChordCheck.MODE =
+'heard'`, and the step already has it. **No chord lesson ships before H1.** GuitarSet (Xi et al., ISMIR
+2018), with real strummed chords annotated per string, would be a good next test set. Its host
+(zenodo.org) wasn't reachable from the session that built this.
+
+The thresholds are ours, set on the test strums:
+- a partial must be 14 dB over the noise floor and within 30 dB of the strum's loudest partial (what's
+  left of a finger-touched string measured 33 dB or more under it);
+- a × string rings when two of its own partials (one, if it has fewer than three) are within 30 dB of
+  the strum's loudest;
+- ±60 cents searched (as `polytune.js`), ±25 in tune: room for a fretted note pressed a little hard and
+  strings a few cents out, while a quarter-tone is still flagged.
+
+The "clean or buzzing" judgement for one note (F04's card) needs recordings of buzzing notes. We have
+none, so it isn't built, and F04 grades pitch only, as its card allows.
+
+### One-minute changes
+
+The `changes` step: strum one chord, change, strum the other, as many changes as you can in a minute
+(F08–F10, R06). The minute starts with the first strum. Each strum's first 0.34 s is checked against both
+chords. A change counts when a clean strum of one chord follows a clean strum of the other. Another
+strum of the same chord, or one that isn't clean, doesn't count and doesn't break the run. The
+pass mark is `pass.perMinute` changes (the cards' numbers; R06's 20 is our starting value). Each switch
+counts as one change, as in Justin Sandercoe's goal of 60 a minute (one a second).
+
+### Chord boxes
+
+`ChordBox.svg(name, opts)` draws the vertical box beginner methods use. The low E string is on the left
+(on the right with the left-handed mirror, which redraws the box rather than flipping its text). The nut
+is on top. ○ means open and × means not played. The dots carry finger numbers and the decks' colours by
+degree, and the note names sit underneath. A barre is one bar across. Shapes past the 4th fret start
+lower down the neck and are marked "5fr". In the chord step, the row above the box shows each string's
+verdict.
+
+### Sources
+
+- A. Klapuri, "Multiple fundamental frequency estimation based on harmonicity and spectral smoothness",
+  *IEEE Trans. Speech and Audio Processing* 11(6), 2003: the spectral smoothness principle (tried for
+  octave strings, not used: above).
+- A. M. Barbancho, A. Klapuri, L. J. Tardón, I. Barbancho, "Automatic transcription of guitar chords and
+  fingering from audio", *IEEE TASLP* 20(3), 915–921, 2012: chords judged against a known set of
+  fingerings, from the strings' partials. We know the fingering in advance, which makes it a
+  verification problem rather than a transcription one. (Read via its abstract and records, not the full paper.)
+- Q. Xi, R. Bittner, J. Pauwels, X. Ye, J. P. Bello, "GuitarSet: a dataset for guitar transcription",
+  ISMIR 2018: the test set we'd like next (above).
+- Justin Sandercoe, "One Minute Changes" (justinguitar.com, Beginner Course, lesson BC-115): the
+  exercise and its counting. Via search; the page itself wasn't read.
+- The real notes: tonejs-instruments' guitar samples by Nicholaus Brosowsky (CC BY 3.0), as
+  `test/data/README.md` says; `tools/gen-guitar-notes.sh` rebuilds `test/data/notes` from them.
+- The shapes: the cards (CURRICULUM.md F06–F11, B03, B06, R01, R05, R06), and RSL's Debut to Grade 3
+  chord lists as `curriculum/README.md` quotes them.
+
 ## Using a USB audio interface (BOSS KATANA:GO and others)
 
 Plug the interface in, click **Enable microphone**, then pick it in the input list on the Hearing card. A guitar signal over USB is much cleaner than a mic in the room, so note detection is more reliable and the band can't leak in through the air. Switching devices runs **Auto-set** again, so stay quiet for a second.
@@ -888,6 +1036,14 @@ Tips:
 | `js/eartest.js` | The ear tests (no DOM): items, balanced answers, what to play, rhythm recall and form-tap grading |
 | `js/lessons/_ear.js` | Demo lesson (not on the map): every ear test and every beginner groove |
 | `test/eartest.test.js` | The ear tests and the grooves; rhythm recall played right and wrong as audio through the onset detector: `node web/test/eartest.test.js` |
+| `js/chordshapes.js` | Every chord shape the course names: open chords, power chords, E- and A-shape barres, double stops; frets, fingers, barre (no DOM) |
+| `js/chordcheck.js` | The chord checker: each string's verdict from one strum, and the one-minute changes counter (no DOM) |
+| `js/chordbox.js`, `css/chordbox.css` | Chord boxes (SVG): fingers, barres, the decks' colours, the verdicts, the left-handed mirror |
+| `js/steps/chord.js`, `js/steps/changes.js` | The chord step (strum, verdicts, picking the strings a strum can't judge) and the one-minute changes step |
+| `js/lessons/_chords.js` | Demo lesson (not on the map): the chord and changes steps |
+| `test/chordshapes.test.js` | Every shape against the theory engine and the cards: `node web/test/chordshapes.test.js` |
+| `test/chordcheck.test.js` | The checker's accuracy on right and wrong strums, synthetic and from real recorded notes: `node web/test/chordcheck.test.js` |
+| `test/lib/strums.js`, `test/data/notes/`, `tools/gen-guitar-notes.sh` | Strums for the checker's tests, the real notes they're mixed from, and the script that makes them |
 | `test/lib/render.js` | Renders a step's expected performance to audio (right or with mistakes), and listens with the app's detectors |
 | `test/course.test.js` | The map against the cards, the graph, every lesson file against the schema, the validator, unlocking and progress, the windows, the Course link on every page: `node web/test/course.test.js` |
 | `pickups.html`, `css/pickups.css`, `js/pickups-app.js` | Pickup height page, styles and UI wiring: the figures, the measurements, the diagrams, the level check |

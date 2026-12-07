@@ -23,3 +23,11 @@ by Nicholaus Brosowsky (packaged on npm as `tonejs-instrument-guitar-acoustic-mp
 public-domain sources and edited there (trimmed, faded in and out, level-matched). Licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changes here: cut to 2.4 s, mixed to
 mono, resampled to 12 kHz, lowered by 1 dB, converted to 16-bit PCM.
+
+## `notes/`: single notes for the chord checker's tests
+
+Every note from E2 to A4 (and D2, D♯2 for drop D) that the same packages have, acoustic and electric:
+mono, 12 kHz, the first 1.6 s, 16-bit PCM, named `guitar-<kind>-<note>.s16` (`Cs4` = C♯4). They
+are mixed into strums by `test/lib/strums.js` (each note from the nearest one recorded, resampled to
+pitch). Same source and licence as above; `tools/gen-guitar-notes.sh` rebuilds them from the npm
+packages. Changes: cut to 1.6 s, mixed to mono, resampled to 12 kHz, converted to 16-bit PCM.
