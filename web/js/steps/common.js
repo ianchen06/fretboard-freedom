@@ -3,11 +3,10 @@
 // scheduled on the audio clock), and the lesson tab (notes or strums placed by time, two bars a line, with
 // the count under them and a mark per note).
 //
-// The band here is the plain one the lessons need until E4 adds the beginner grooves to band.js: drums
-// (kick on 1 and 3, snare on 2 and 4, hi-hat 8ths, swung when the step swings), a bass root on 1 and 3, and
-// the chord held softly on the pad. It is built from band.js's own synthesized drums and plucked strings
-// (BandLib) and pad.js, so it sounds like the rest of the app. A step can name a groove E4 adds
-// (`piece.groove`); until it exists, this one plays.
+// The band: a step that names a groove (`piece.groove` or `groove`: rockSlow, strum, slowBlues, shuffle) gets
+// band.js's beginner groove (BandLib.grooveBar, E4), bar by bar. One that names none gets the plain band:
+// drums (kick on 1 and 3, snare on 2 and 4, hi-hat 8ths, swung when the step swings) and a bass root on 1
+// and 3. Either way the chord is held softly on the pad (pad.js).
 (function (root) {
   'use strict';
   const LP = root.LessonPlay;
@@ -86,9 +85,9 @@
     // Plays a performance from expand() and/or its backing, looping `passes` times (Infinity: until stop).
     // opts: { bpm, part (play the notes or strums), band (drums, bass, pad), click, countIn (beats),
     //         passes, chords (a chord a bar), drone (a pitch class), at (when beat 1 falls), bars (with no performance:
-    //         how long a pass is), onBeat(beat, time) }.
+    //         how long a pass is), onBeat(beat, time), groove (a band.js groove id; default: the performance's) }.
     // Returns { t0 (audio time of beat 1, as played), beat (s), stop() }.
-    play(perf, { bpm, part = true, band = false, click = false, countIn = 4, passes = 1, chords = null, drone = null, onBeat = null, at = null, bars = null } = {}) {
+    play(perf, { bpm, part = true, band = false, click = false, countIn = 4, passes = 1, chords = null, drone = null, onBeat = null, at = null, bars = null, groove = perf ? perf.groove : null } = {}) {
       const ctx = this.ctx;
       const beat = 60 / bpm;
       const out = ctx.createGain();
@@ -118,7 +117,15 @@
           if (band || drone != null) {
             const bar = Math.floor(inPass / meter);
             const beatInBar = inPass % meter;
-            if (band) {
+            const grooveOk = band && groove && root.BandLib && root.BandLib.GROOVES && root.BandLib.GROOVES[groove];
+            if (grooveOk && beatInBar === 0) {
+              const cn = chordAt(bar);
+              const ci = chordInfo(cn) || (drone != null ? { root: drone, pcs: [drone, mod12(drone + 7)] } : { root: 4, pcs: [4, 11] });
+              let run = 0;
+              const cs = chords || (perf && perf.chords);
+              if (cs) for (let k = bar - 1; k >= 0 && cs[k % cs.length] === cn; k--) run++;
+              items.push(...band0.groove(groove, t, beat, { bar, bars: Math.round(beats / meter), root: ci.root, pcs: ci.pcs, notes: cn ? voicing(cn) : null, swing, run }));
+            } else if (band && !grooveOk) {
               const d = band0.drums;
               const hit = (buf, when, vol) => items.push(band0.play(buf, band0.drumBus, when, { vol }));
               if (beatInBar % 2 === 0) hit(d.kick, t, beatInBar === 0 ? 1 : 0.8);
@@ -127,7 +134,7 @@
               hit(d.hat, t + swing * beat, 0.3);
             }
             const ch = chordInfo(chordAt(bar)) || (drone != null ? { root: drone, pcs: [drone, mod12(drone + 7)] } : null);
-            if (ch && (beatInBar === 0 || beatInBar === 2) && band) {
+            if (ch && (beatInBar === 0 || beatInBar === 2) && band && !grooveOk) {
               const bassMidi = 28 + mod12(ch.root - 4);
               items.push(band0.play(band0.buffer('bass', bassMidi), band0.bassBus, t, { vol: 0.9, stopAt: t + beat * 1.8 }));
             }

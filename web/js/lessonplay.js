@@ -140,6 +140,8 @@
     let meter = METER;
     let chords = null;
     let bars = step.bars || null;
+    // The band's groove (band.js, E4): the piece's, or the step's backing.
+    const groove = (piece && piece.groove) || step.groove || null;
     if (piece) {
       chords = piece.bars || null;
       bars = chords ? chords.length : bars;
@@ -155,7 +157,7 @@
         for (let k = 0; k * len < total; k++) events.push(...tabEvents(part.tab || part.notes, { swing, offset: k * len * METER }));
         events = events.filter((e) => e.t < total * METER - 1e-9);
         bars = total;
-      } else return { kind: 'none', events: [], meter, beats: (bars || 0) * meter, bars: bars || 0, swing, chords };
+      } else return { kind: 'none', events: [], meter, beats: (bars || 0) * meter, bars: bars || 0, swing, chords, groove };
     } else if (step.tab || step.notes) events = tabEvents(step.tab || step.notes, { swing });
     else if (step.scale) events = scaleEvents(step.scale, step.npb || 1, swing);
     else if (step.pattern) {
@@ -165,7 +167,7 @@
     events.sort((a, b) => a.t - b.t);
     events.forEach((e, i) => { e.i = i; });
     bars = bars || barsOf(events, meter);
-    return { kind: events[0] && events[0].kind === 'strum' ? 'strums' : 'notes', events, meter, beats: bars * meter, bars, swing, chords };
+    return { kind: events[0] && events[0].kind === 'strum' ? 'strums' : 'notes', events, meter, beats: bars * meter, bars, swing, chords, groove };
   }
 
   // The part of a performance between two beats, moved to start at 0 (the error loop plays it alone).
