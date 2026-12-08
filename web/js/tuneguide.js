@@ -2,7 +2,11 @@
 // target (in cents, or semitones when it's far off), which way to turn, and when it counts as tuned.
 //
 // Readings come from the precise tuner (js/tunerengine.js): { freq, spread, t }. A string counts as
-// tuned once it has stayed inside the tolerance, steadily, for `holdTime` seconds. Strings can be
+// tuned once it has stayed inside the tolerance, steadily, for `holdTime` seconds: by default ±2 cents
+// for 0.5 s, chosen by timing the ✓ on real guitar recordings (test/timetotune.test.js; README, Tuner,
+// "Tuning to a ✓"): a real string's pitch wanders by a few cents for about its first second, so a ✓
+// held to ±1¢ often never came, and ±2¢ held 0.5 s never ticks a string 5¢ out, about the smallest
+// difference most people hear (HyperPhysics, "Cents": a secondary source, a textbook rule of thumb). Strings can be
 // picked by hand (pin), followed automatically (the nearest open string), or walked through in
 // order, low to high (guide).
 (function (root) {
@@ -11,7 +15,7 @@
   const semisBetween = (f, ref) => 12 * Math.log2(f / ref);
 
   class TuneGuide {
-    constructor({ open, a4 = 440, tolerance = 1, holdTime = 0.6 } = {}) {
+    constructor({ open, a4 = 440, tolerance = 2, holdTime = 0.5 } = {}) {
       this.a4 = a4;
       this.tolerance = tolerance;
       this.holdTime = holdTime;

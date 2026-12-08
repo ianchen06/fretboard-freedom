@@ -18,9 +18,17 @@
     },
   };
 
-  const TOLS = [3, 1, 0.3];
-  const saved = { tol: 1, noise: true, ...store.get('ff.tuner', {}) };
-  if (!TOLS.includes(saved.tol)) saved.tol = 1;
+  // What counts as in tune. ±2¢ by default (held 0.5 s: js/tuneguide.js): measured on real guitar
+  // recordings (README, Tuner: "Tuning to a ✓"), a string held to ±1¢ often never got its ✓ (its
+  // pitch wanders by a few cents for about its first second as it rings) and had to be plucked
+  // again; at ±2¢ it nearly always does, sooner, and never for a string 5¢ or more out.
+  const TOLS = [3, 2, 1, 0.3];
+  const DEFAULT_TOL = 2;
+  const stored = store.get('ff.tuner', {});
+  const saved = { noise: true, ...stored, tol: DEFAULT_TOL };
+  // A precision chosen by hand is kept (tolSet); one saved only alongside another setting, from
+  // before ±2¢ was the default, isn't.
+  if (stored.tolSet && TOLS.includes(stored.tol)) saved.tol = stored.tol;
   let tuningId = store.get('ff.settings', {}).tuning || 'standard';
   if (!T.TUNINGS[tuningId]) tuningId = 'standard';
   const tuning = () => T.TUNINGS[tuningId];
@@ -187,6 +195,7 @@
     if (!b) return;
     b.blur();
     saved.tol = Number(b.dataset.value);
+    saved.tolSet = true;
     store.set('ff.tuner', saved);
     guide.setTolerance(saved.tol);
     seg('tnTolSeg', saved.tol);

@@ -1,6 +1,6 @@
 // The tune step: tune all six strings (or drop D), low to high, with the Tuner page's engine (the precise
 // tracker in js/tunerengine.js) and its guide (js/tuneguide.js): a string is ticked once it holds within
-// the tolerance (pass.cents, default ±3 cents) for 0.6 s. Passed when every string is ticked.
+// the tolerance (pass.cents, default ±3 cents) for 0.5 s. Passed when every string is ticked.
 (function (root) {
   'use strict';
   const LS = root.LessonSteps;

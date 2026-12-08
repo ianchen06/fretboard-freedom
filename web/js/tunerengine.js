@@ -248,7 +248,7 @@
     }
     const used = use.filter((_, i) => rw[i] > 0.05).map((p) => p.h);
     if (!used.length) return null;
-    return { f1: a + b, sigma: Math.sqrt(Math.max(0, va + vb + 2 * cab)), sigmaStat: Math.sqrt(Math.max(0, vstat)), B: a > 0 ? (2 * b) / a : 0, used };
+    return { f1: a + b, sigma: Math.sqrt(Math.max(0, va + vb + 2 * cab)), sigmaStat: Math.sqrt(Math.max(0, vstat)), B: a > 0 ? (2 * b) / a : 0, sB: a > 0 ? (2 * Math.sqrt(Math.max(0, vb))) / a : Infinity, used };
   }
 
   // ---------- analysis of one stretch of sound ----------
@@ -657,6 +657,7 @@
       this.drones = []; // { f, level }: steady tones that weren't strings, until the sound stops
       this.quietSince = null;
       this.history = [];
+      this.seenOnsets = []; // { f, t }: attacks found lately (see acquire)
       this.an.bg = null;
     }
 
@@ -707,7 +708,7 @@
 
     // Measures a note at about f0 (B: its stiffness so far) over the sound since `from` (s).
     // Returns { f1, sigma, sigmaStat, B, used, parts, env, power, times, moving, fast, ... } or null.
-    measure(f0, B, from) {
+    measure(f0, B, from, sB = null) {
       const an = this.an;
       let parts = an.partials(f0, B);
       if (!parts.length) return null;
@@ -753,7 +754,7 @@
             }
           }
         }
-        let fit = pts.length ? stiffFit(pts, B || this.stiffPrior(f0), B ? 6e-5 : 1.2e-4) : null;
+        let fit = pts.length ? stiffFit(pts, B || this.stiffPrior(f0), sB != null ? sB : B ? 6e-5 : 1.2e-4) : null;
         if (fit && shiftW > 0) {
           const mv = shift / shiftW;
           const sd = 1 / Math.sqrt(shiftW);
@@ -779,7 +780,7 @@
       const precise = !!fit;
       if (!fit) fit = coarse;
       const snr = parts.reduce((a, p) => a + p.snr, 0);
-      const out = { f1: fit.f1, sigma: precise ? fit.sigma : coarse.f1 * 0.002, sigmaStat: precise ? fit.sigmaStat : coarse.f1 * 0.002, B: fit.B, precise, moving, snr, parts, env, power, noisePow: d.noisePow, times, span: { j0, j1: J - 1 }, M: d.M, used: fit.used };
+      const out = { f1: fit.f1, sigma: precise ? fit.sigma : coarse.f1 * 0.002, sigmaStat: precise ? fit.sigmaStat : coarse.f1 * 0.002, B: fit.B, sB: precise ? fit.sB : Infinity, precise, moving, snr, parts, env, power, noisePow: d.noisePow, times, span: { j0, j1: J - 1 }, M: d.M, used: fit.used };
       if (fast) out.fast = { f1: fast.f1, sigma: fast.sigma, sigmaStat: fast.sigmaStat, B: fast.B, used: fast.used };
       return out;
     }
@@ -875,6 +876,14 @@
         if (c !== tries[0] && c.f > 4.5 * tries[0].f && inComb(m.parts, tries[0].f, an.pk)) continue;
         out.heard = true;
         let onsetT = this.onsetIn(m);
+        // A faint pick (an unplugged string) is only just over the bar for an attack, and the next
+        // stretch of sound may not find it again: an attack found at this pitch is remembered for a
+        // moment, so the pick can be judged (as LINGOT holds a lock with hysteresis).
+        this.seenOnsets = this.seenOnsets.filter((q) => t - q.t < 0.6);
+        const seen = this.seenOnsets.find((q) => Math.abs(centsOf(c.f, q.f)) < 50);
+        if (onsetT != null) {
+          if (seen) { seen.t = onsetT; seen.f = c.f; } else this.seenOnsets.push({ f: c.f, t: onsetT });
+        } else if (seen) onsetT = seen.t;
         if (onsetT != null && onsetT >= t - 1.2) steady = false;
         if (this.noiseFilter) {
           if (onsetT == null || onsetT < this.startT + 0.1) continue;
@@ -886,6 +895,7 @@
         } else if (onsetT == null) onsetT = t - an.nd / an.rate;
         const pm = this.measure(m.f1, m.B, onsetT + this.settle);
         if (!pm) continue;
+        this.seenOnsets = [];
         this.note = { f: pm.f1, B: pm.B, onsetT, lockT: t, seenT: t, peak: an.levelAt(pm.f1, pm.B), levels: [], faded: false };
         this.history = [];
         return false;
@@ -998,7 +1008,7 @@
         return null; // acquire() picks it up
       }
 
-      const m = this.measure(N.f, N.B, this.spanFrom(N.onsetT, t));
+      const m = this.measure(N.f, N.B, this.spanFrom(N.onsetT, t), N.sB);
       if (!m || m.parts.length < 1 || m.snr < 10) {
         if (t - N.seenT > this.lostTime) this.note = null;
         return null;
@@ -1011,7 +1021,7 @@
       // It has to look like a pick too, once there's enough of it to tell (until then, carry on).
       if (again != null && this.noiseFilter && (t - again < this.decideAfter(m, again) || !this.pluckLike(m, again))) again = null;
       if (again != null) { N.onsetT = again; N.levels = []; N.faded = false; N.peak = 0; this.history = []; N.lastC = null; N.lv = []; N.minLate = null; N.lockT = t; }
-      const m0 = again != null ? this.measure(N.f, N.B, this.spanFrom(N.onsetT, t)) || m : m;
+      const m0 = again != null ? this.measure(N.f, N.B, this.spanFrom(N.onsetT, t), N.sB) || m : m;
       // A peg being turned: the partials glide together, the same way, reading after reading
       // (a voice on top of some of them can fake one reading's worth).
       N.moves = (N.moves || []).filter((q) => q.t > t - 0.16);
@@ -1117,7 +1127,7 @@
       const cents = med(H.filter((q) => q.t >= t - win - 1e-9));
       N.lastC = raw;
       N.lastCT = t;
-      N.B = N.B ? N.B * 0.8 + mm.B * 0.2 : mm.B;
+      this.learnB(N, mm);
       const midi = Math.round(69 + cents / 100);
       const cs = H.map((h) => h.c).sort((a, b) => a - b);
       const spread = cs.length >= 3 ? cs[Math.floor(cs.length * 0.75)] - cs[Math.floor(cs.length * 0.25)] : Infinity;
@@ -1138,6 +1148,27 @@
         onsetT: N.onsetT,
       });
       return out;
+    }
+
+    // The string's stiffness B, learnt over the note. With the fundamental too faint to hear (the
+    // low strings through a small mic, an unplugged string fading into the room's noise) the reading
+    // is extrapolated down from the higher partials, n·f0·√(1 + B·n²). A B fitted afresh from the two
+    // or three partials left (a stray noise peak among them, with a high partial's leverage on B)
+    // can come out low and read the note sharp: by up to ~2 cents on the real recordings
+    // (test/realguitar.test.js). B is the string's own, so it's learnt from the measurements that pin
+    // it down (four or more partials, mostly early in the note while it's loud, each weighted by how
+    // well it fixes B) and held for the rest of the note as a prior about as tight as what's been
+    // learnt, never tighter than 15% (a string's partials aren't exactly on the model; see stiffFit).
+    learnB(N, mm) {
+      if (mm.precise && mm.used && mm.used.length >= 4 && Number.isFinite(mm.sB) && mm.sB > 0 && mm.B > 0) {
+        const w = 1 / (mm.sB * mm.sB);
+        N.bw = (N.bw || 0) + w;
+        N.bwB = (N.bwB || 0) + w * mm.B;
+      }
+      if (N.bw) {
+        N.B = N.bwB / N.bw;
+        N.sB = Math.max(1 / Math.sqrt(N.bw), 0.15 * N.B, 5e-6);
+      } else N.B = N.B ? N.B * 0.8 + mm.B * 0.2 : mm.B;
     }
 
     // A candidate's measurement without the partials it shares with the ringing note N (within 1%):
