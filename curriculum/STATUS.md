@@ -9,11 +9,11 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
 | Task | What | Depends on | Status | Agent / PR |
 |---|---|---|---|---|
 | E1 | Course core and the map | none | merged | PR #21 |
-| E2 | Lesson player and step runners | E1 | review | branch `claude/gallant-hopper-wmp7sz` |
-| E3 | Chords: shapes, checker, diagrams | E1, H1 for real data | todo | |
-| E4 | Ear tests and the beginner band | E1 | todo | |
+| E2 | Lesson player and step runners | E1 | merged | PR #22 |
+| E3 | Chords: shapes, checker, diagrams | E1, H1 for real data | review | branch `claude/admiring-turing-frkj4r` |
+| E4 | Ear tests and the beginner band | E1 | merged | PR #23 |
 | E5 | The course in the Daily session | E1, E2 | todo | |
-| E6 | End-to-end harness | E1 (E2 to run lessons) | todo | |
+| E6 | End-to-end harness | E1 (E2 to run lessons) | review | branch `claude/admiring-turing-frkj4r` |
 
 ## Lessons
 
@@ -108,3 +108,47 @@ Status: `todo` · `doing` · `review` · `merged` · `blocked`.
   tests: `tunerengine`, `realguitar`, `tuneguide`); vibrato, legato, palm mute and stops reuse `technique.js`'s
   graders, which `technique.test.js` already tests on audio.
 
+
+## Notes from E3 (for the lead)
+
+- **Chord names** (`ChordShapes.get`): plain names give the course's shape (open where the cards have
+  one, else power chords with the root on the low E string up to the 5th fret, else an E- or A-shape
+  barre, whichever is lower). `A5:3` is a three-note power chord (R01). `A5@5` and `D5@4` are the open ones.
+  `A@6` picks the root string. `ds:5` and `ds:7-5` are double stops on the B and high e strings (B06).
+  `course.test.js` now checks every chord a lesson names.
+- **What a strum can't judge:** a string whose every partial is a lower string's (an octave up) gets
+  `unsure`. That's the high e in nearly every open chord, and often the B or G: two thirds of the played
+  strings are judged. The chord step asks for those strings picked one at a time after the first clean
+  strum (`pickUnsure: false` turns it off). B03's `pick: true` picks every string. Card F06 says the app
+  "shows each string"; it does, with ? for the unjudged ones until they're picked.
+- **Measured on synthetic strums and mixes of real recorded notes only** (web/README.md, The chord
+  checker): judged strings 97–100% right. **H1 is needed before any chord lesson ships.** If real strums
+  measure under 95%, set `ChordCheck.MODE = 'heard'`: the step then takes "chord heard" plus the learner's
+  yes or no.
+- **Not built:** F04's clean-or-buzzing judgement (no buzzing recordings to test it on), so F04 grades
+  pitch only. GuitarSet (real strummed chords, per-string labels) would be a better test set, but
+  zenodo.org isn't reachable from the Default environment's network.
+- **Changes step:** `chords: [a, b]`, `pass: { perMinute }`, optional `seconds` (default 60). Each switch
+  between clean strums counts as one change.
+- **For E6:** `js/lessons/_chords.js` has every chord-step variant. `test/lib/strums.js` renders right and
+  wrong strums (a finger touching a string, a fret off, sharp, a × string ringing) from real notes.
+
+## Notes from E6 (for the lead)
+
+- **Run it:** `node web/test/e2e/run.js F06` (lesson ids; default `_demo _chords`; `STEP=n` for one step,
+  numbered as the lesson shows them). It needs Chromium and takes about 10 minutes for both demos. It is not
+  in the CI glob. Reviewers should run it on each lesson pull request.
+- **Done-when not fully met:** every course lesson (F01–R12) is still a planned stub, so "one real lesson"
+  waits for the first author. On `_demo` and `_chords`: 44 of 44 outcomes right.
+- **Not driven:** vibrato, callresponse and improv, whose graders are tested on audio in Node. Quiz and
+  the choice ear tests are tapped, not played.
+- **The mic is injected, not the Chromium fake-capture file the plan names.** The file starts when the
+  mic opens and loops, so it can't line up with a count-in that starts at the Start button. The injected
+  stream goes through the same input path (web/README.md, End to end, in a browser).
+- **App bugs it found, fixed here (E2's code, `js/lessonplay.js`):**
+  - On a looping step, every pass but the last was "1 wrong". The next pass's first note fell in the grade
+    window, and a note held over the window's start read as a new note.
+  - A short bend read "+0¢" from the second pass on: the last pass's note rang into the bend's first frames.
+  - `test/steps.test.js` now grades three looped passes.
+- **Harness fixes worth knowing for authors:** with 10–19 notes in a step, one missed note still passes
+  (the 90% hit rate). So the "left out" version drops enough notes to fall under it.

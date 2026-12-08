@@ -77,7 +77,9 @@ check(C.checkMap([L('F01', [], { skills: ['bad skill'] })]).errors.some((e) => /
 section('lesson files');
 // Hooks for what other modules own. Tab: lickgen's tokens, [[tick, token, duration], …], with `root` the
 // key's root fret on the low E string (lickgen.parseNotes), checked over `bars` bars (default 2).
+const CS = require('../js/chordshapes.js');
 const hooks = {
+  chord: (name) => CS.has(name),
   tab: (tab, step) => {
     if (!Array.isArray(tab)) return ['tab must be a list of [tick, token, duration]'];
     try { return LG.check(LG.parseNotes(tab, step.root == null ? 5 : step.root), (step.bars || 2) * LG.BAR); } catch (e) { return [e.message]; }

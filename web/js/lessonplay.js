@@ -63,6 +63,7 @@
   const OPEN = T.TUNINGS.standard.open; // { 6: 40, 5: 45, … 1: 64 }
   const SWING = 2 / 3;
   const WIN = 0.15; // s: the widest a note may be from its time and still count
+  const LOOKBACK = 2; // s: how far before a pass the note grader reads, for a note held into it
   const WIN_MIN = 0.06;
   const mod12 = (n) => ((n % 12) + 12) % 12;
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -253,8 +254,11 @@
   }
 
   // Grades one pass. expected: [{ t (s), midi, alt?: [midi], timed }]; heard: [{ t (s), midi, glide? }].
+  // context: the neighbouring passes' notes near this one (a looping performance): a heard note that is
+  // one of them is matched to it, not called wrong, and they aren't graded here.
   // Returns { states, devs, hits, n, wrong, acc, timing (mean |dev| ms of timed hits), bias (ms), clean, matched }.
-  function gradeNotes(expected, heard, { strictOctave = true, timingMs = C ? C.NOTES_PASS.timing : 60, hitRate = C ? C.NOTES_PASS.hitRate : 0.9 } = {}) {
+  function gradeNotes(scored, heard, { strictOctave = true, timingMs = C ? C.NOTES_PASS.timing : 60, hitRate = C ? C.NOTES_PASS.hitRate : 0.9, context = [] } = {}) {
+    const expected = [...scored, ...context];
     const same = (a, b) => (strictOctave ? a === b : mod12(a) === mod12(b));
     const win = windows(expected.map((e) => e.t), expected.map((e) => e.midi));
     const edges = expected.map((e, i) => heard
@@ -263,13 +267,13 @@
       .filter(({ j, d }) => (same(heard[j].midi, e.midi) || (e.alt || []).some((a) => same(heard[j].midi, a))) && d <= (e.timed || e.inWindow ? win[i] : 2 * win[i]))
       .sort((a, b) => a.d - b.d).map((x) => x.j));
     const m = bipartite(expected.length, heard.length, edges);
-    const states = expected.map((e, i) => {
+    const states = scored.map((e, i) => {
       if (m[i] < 0) return 'miss';
       if (!e.timed) return 'hit'; // legato, or a slide's end: it counted, in its window
       const dev = heard[m[i]].t - e.t;
       return Math.abs(dev) * 1000 <= timingMs ? 'hit' : dev < 0 ? 'early' : 'late';
     });
-    const devs = expected.map((e, i) => (m[i] >= 0 && e.timed ? heard[m[i]].t - e.t : null));
+    const devs = scored.map((e, i) => (m[i] >= 0 && e.timed ? heard[m[i]].t - e.t : null));
     const used = new Set(m.filter((j) => j >= 0));
     // Played notes that matched nothing: wrong notes. A bend's unbent start and a ringing bend target
     // near a bend aren't wrong, they're part of it.
@@ -281,7 +285,7 @@
       || (e.vib && within(h, e) && Math.abs(h.midi - e.midi) <= 1)
       || (e.from != null && h.t >= e.t - WIN - 0.1 && h.t <= e.t + WIN && h.midi >= Math.min(e.from, e.midi) && h.midi <= Math.max(e.from, e.midi));
     const wrong = heard.filter((h, j) => !used.has(j) && !expected.some((e) => partOf(h, e))).length;
-    const n = expected.length;
+    const n = scored.length;
     const hits = states.filter((s) => s !== 'miss').length;
     const timedDevs = devs.filter((d) => d != null).map((d) => d * 1000);
     const timing = timedDevs.length ? mean(timedDevs.map(Math.abs)) : null;
@@ -291,7 +295,7 @@
     // straight instead of swung is off by a lot on a few notes, not a little on all of them).
     const onTime = n ? states.filter((x) => x === 'hit').length / (n + 0.5 * wrong) : 0;
     const clean = n > 0 && acc >= hitRate && onTime >= hitRate && (timing == null || timing <= timingMs);
-    return { states, devs, hits, n, wrong, acc, onTime, timing, bias, clean, matched: m };
+    return { states, devs, hits, n, wrong, acc, onTime, timing, bias, clean, matched: m.slice(0, n) };
   }
 
   // ---------- the note grader: a looping performance, played against the clock ----------
@@ -364,19 +368,26 @@
       const a = this.passStart(p) - WIN * 2;
       const b = this.passEnd(p) + WIN;
       const frames = this.frames.filter((f) => f.t >= a && f.t <= b);
-      const evs = this.notes.filter((n) => n.t >= a && n.t <= b);
-      const heard = heardNotes(frames, this.onsets.filter((t) => t >= a - 0.15 && t <= b), evs);
+      // The notes are read from a little earlier (LOOKBACK) and kept from `a` on: a note held into the
+      // window would otherwise start where the window cuts it, and read as a new note.
+      const heard = heardNotes(this.frames.filter((f) => f.t >= a - LOOKBACK && f.t <= b), this.onsets.filter((t) => t >= a - LOOKBACK - 0.15 && t <= b),
+        this.notes.filter((n) => n.t >= a - LOOKBACK && n.t <= b)).filter((h) => h.t >= a);
       this.lastHeard = heard;
       const pe = this.perf.events;
-      const expected = pe.map((e, k) => ({ t: this.timeOf(p, e), midi: e.midi, alt: e.bend ? [e.fretMidi] : [], timed: e.timed, inWindow: e.inWindow, bend: e.bend, vib: e.vib, fretMidi: e.fretMidi, d: e.d * this.beat, from: e.tech === 's' && k > 0 ? pe[k - 1].midi : null }));
-      const r = gradeNotes(expected, heard, { strictOctave: this.strictOctave, timingMs: this.timingMs, hitRate: this.hitRate });
+      const exp = (q) => pe.map((e, k) => ({ t: this.timeOf(q, e), midi: e.midi, alt: e.bend ? [e.fretMidi] : [], timed: e.timed, inWindow: e.inWindow, bend: e.bend, vib: e.vib, fretMidi: e.fretMidi, d: e.d * this.beat, from: e.tech === 's' && k > 0 ? pe[k - 1].midi : null }));
+      const expected = exp(p);
+      // Looping: the end of the pass before and the start of the next one fall in this window too.
+      const context = [p - 1, p + 1].filter((q) => this.loop && q >= 0 && q < this.maxPasses).flatMap(exp).filter((e) => e.t >= a - WIN && e.t <= b + WIN);
+      const r = gradeNotes(expected, heard, { strictOctave: this.strictOctave, timingMs: this.timingMs, hitRate: this.hitRate, context });
       // Bends: how far the held top of each bend was from its target (cents), from the frames.
       r.bends = pe.filter((e) => e.bend).map((e) => {
         const t = this.timeOf(p, e);
         // Up to the next note (or the bend's length): what follows the bend isn't part of it.
         const next = pe[e.i + 1];
         const end = Math.min(t + Math.max(0.3, e.d * this.beat), next ? this.timeOf(p, next) - 0.03 : Infinity);
-        const top = frames.filter((f) => f.t > t && f.t < end && f.midi != null)
+        // From 60 ms after the attack: a frame describes the ~40 ms of audio before it, and just after the
+        // pick that's still the note before (in a loop, the last pass's last note, often the bend's target).
+        const top = frames.filter((f) => f.t > t + 0.06 && f.t < end && f.midi != null)
           .map((f) => (f.midi + f.cents / 100 - e.midi) * 100).filter((c) => Math.abs(c) <= 60);
         return { i: e.i, cents: median(top) };
       });

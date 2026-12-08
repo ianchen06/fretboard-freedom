@@ -1,0 +1,60 @@
+/* Chord boxes (js/chordbox.js) and the chord and changes steps (js/steps/chord.js, changes.js). */
+.cb-wrap { display: inline-grid; justify-items: center; gap: 2px; }
+.cb-wrap svg.cb { width: 170px; height: auto; }
+.cb-name { font: 700 20px var(--font); color: var(--pearl); }
+.cb-name small { font-weight: 400; font-size: 13px; color: var(--muted); }
+.cb-none { color: var(--muted); font-style: italic; }
+.cb .cb-string { stroke: var(--muted); stroke-width: 1.2; }
+.cb .cb-string.s6, .cb .cb-string.s5, .cb .cb-string.s4 { stroke-width: 1.8; }
+.cb .cb-fret { stroke: var(--line-2); stroke-width: 1.4; }
+.cb .cb-nut { stroke: var(--pearl); stroke-width: 5; }
+.cb .cb-fr { fill: var(--muted); font: 600 12px var(--font); }
+.cb .cb-open { fill: none; stroke: var(--pearl); stroke-width: 1.6; }
+.cb .cb-mark { fill: var(--muted); font: 700 15px var(--font); }
+.cb .cb-barre { fill: var(--pearl); opacity: 0.85; }
+.cb .cb-dot { fill: var(--pearl); }
+.cb .cb-dot.tone-root { fill: var(--root); }
+.cb .cb-dot.tone-third { fill: var(--third); }
+.cb .cb-dot.tone-fifth { fill: var(--fifth); }
+.cb .cb-dot.tone-seventh { fill: var(--seventh); }
+.cb .cb-dot.tone-other { fill: #a1a1aa; }
+.cb .cb-finger { fill: #17171b; font: 700 12px var(--font); }
+.cb .cb-dot.tone-root + .cb-finger, .cb .cb-dot.tone-fifth + .cb-finger, .cb .cb-dot.tone-seventh + .cb-finger { fill: #fff; }
+.cb .cb-note { fill: var(--faint); font: 600 11px var(--font); }
+.cb .cb-note.tone-root { fill: var(--root); }
+.cb .cb-note.tone-third { fill: var(--third); }
+.cb .cb-note.tone-fifth { fill: var(--fifth); }
+.cb .cb-note.tone-seventh { fill: var(--seventh); }
+.cb .cb-v { font: 700 16px var(--font); fill: var(--muted); }
+.cb .cb-v-ok, .cb .cb-v-quiet { fill: var(--ok); }
+.cb .cb-v-missing, .cb .cb-v-rings { fill: var(--bad); }
+.cb .cb-v-out, .cb .cb-v-wrong { fill: var(--warn); }
+.cb .cb-v-unsure { fill: var(--faint); }
+
+/* the chord step */
+.ch-step { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.ch-box svg.cb { width: 200px; }
+.ch-side { display: grid; gap: 10px; min-width: 220px; flex: 1; }
+.ch-pills { display: flex; gap: 6px; }
+.ch-pills span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); }
+.ch-pills span.ok { background: var(--ok); border-color: var(--ok); }
+.ch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 14px; }
+.ch-list li { display: grid; grid-template-columns: 110px 1fr; gap: 8px; color: var(--muted); }
+.ch-list li b { color: var(--text); font-weight: 600; }
+.ch-list li.bad b { color: var(--bad); }
+.ch-list li.warn b { color: var(--warn); }
+.ch-list li.good b { color: var(--ok); }
+.ch-pick { font-size: 15px; }
+.ch-pick b { color: var(--pearl); }
+.ch-self { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* the changes step */
+.cg-boxes { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.cg-boxes .cb-wrap { padding: 8px 10px; border-radius: 12px; border: 2px solid transparent; }
+.cg-boxes .cb-wrap.now { border-color: var(--ok); background: rgba(20, 184, 166, 0.07); }
+.cg-count { font: 800 56px var(--font); color: var(--pearl); font-variant-numeric: tabular-nums; line-height: 1; }
+.cg-count small { font-size: 16px; font-weight: 500; color: var(--muted); }
+.cg-time { height: 8px; border-radius: 4px; background: var(--card-2); overflow: hidden; }
+.cg-time span { display: block; height: 100%; width: 0; background: var(--teal); }
+
+body.lefty .ch-box, body.lefty .cg-boxes { direction: ltr; }
